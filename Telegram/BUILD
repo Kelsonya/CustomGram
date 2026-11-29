@@ -58,6 +58,8 @@ load(
     "telegram_team_id",
     "telegram_enable_icloud",
     "telegram_enable_siri",
+    "telegram_app_group", # WRAITH: app group override for a purchased single-profile certificate
+    "telegram_communication_notifications", # WRAITH: "communication_notifications" in the configuration
 )
 
 load("@build_bazel_rules_apple//apple:resources.bzl",
@@ -355,6 +357,14 @@ composer_icon_folders = [
     "JerkgramGlassSolid",
 ]
 
+# WRAITH: Wraithgram's primary app icon (Icon Composer: light, dark, tinted and Liquid Glass)
+filegroup(
+    name = "WraithgramPrimaryAppIcon",
+    srcs = glob([
+        "Telegram-iOS/Wraithgram.icon/**/*",
+    ], exclude = ["Telegram-iOS/Wraithgram.icon/**/.*"]),
+)
+
 [
     filegroup(
         name = "{}".format(name),
@@ -415,6 +425,10 @@ swift_library(
         "//submodules/DrawingUI:DrawingUIResources",
         "//submodules/TelegramUI:TelegramUIResources",
         "//submodules/TelegramUI:TelegramUIAssets",
+        # WRAITH: Wraithgram menu assets (W1-3)
+        "//Wraithgram/WGSettingsUI:WGSettingsUIAssets",
+        # WRAITH: interface assets (island badge, W2-5)
+        "//Wraithgram/Features/Interface:WGInterfaceAssets",
         "//submodules/TelegramUI/Components/Calls/CallScreen:Assets",
         ":GeneratedPresentationStrings/Resources/PresentationStrings.data",
     ],
@@ -435,6 +449,7 @@ plist_fragment(
     defaults = {"buildNumber": "1"},
 )
 
+# WRAITH: Wraithgram's own URL schemes `wraithgram://` and `wg://` (first dict below)
 plist_fragment(
     name = "UrlTypesInfoPlist",
     extension = "plist",
@@ -442,6 +457,18 @@ plist_fragment(
     """
     <key>CFBundleURLTypes</key>
     <array>
+        <!-- WRAITH: Wraithgram URL schemes -->
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>CFBundleURLName</key>
+            <string>{telegram_bundle_id}.wraithgram</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>wraithgram</string>
+                <string>wg</string>
+            </array>
+        </dict>
         <dict>
             <key>CFBundleTypeRole</key>
             <string>Viewer</string>
@@ -574,13 +601,40 @@ app_groups_fragment = """
 """.format(
     telegram_team_id=telegram_team_id,
     telegram_bundle_id=telegram_bundle_id
+) if telegram_app_group == "" else """
+    <key>com.apple.security.application-groups</key>
+    <array>
+        <string>{telegram_app_group}</string>
+    </array>
+    <key>application-identifier</key>
+    <string>{telegram_team_id}.{telegram_bundle_id}</string>
+    <key>keychain-access-groups</key>
+    <array>
+        <string>{telegram_team_id}.{telegram_bundle_id}</string>
+        <string>{telegram_team_id}.{telegram_app_group_suffix}</string>
+    </array>
+""".format(
+    telegram_team_id=telegram_team_id,
+    telegram_bundle_id=telegram_bundle_id,
+    telegram_app_group=telegram_app_group,
+    telegram_app_group_suffix=telegram_app_group[len("group."):],
+) # WRAITH: a purchased profile names its own app group; the passcode keychain group must end with it (PasscodeCore)
+
+# WRAITH: tells the app which app group to open (WGAppGroup, read next to every "group.<bundle id>")
+plist_fragment(
+    name = "WGAppGroupInfoPlist",
+    extension = "plist",
+    template = "" if telegram_app_group == "" else """
+    <key>WGAppGroup</key>
+    <string>{}</string>
+    """.format(telegram_app_group),
 )
 
 official_communication_notifications_fragment = """
 <key>com.apple.developer.usernotifications.communication</key>
 <true/>
 """
-communication_notifications_fragment = official_communication_notifications_fragment if telegram_bundle_id in official_bundle_ids else ""
+communication_notifications_fragment = official_communication_notifications_fragment if (telegram_bundle_id in official_bundle_ids or telegram_communication_notifications) else "" # WRAITH: "communication_notifications": true in the configuration when the profiles carry the entitlement (always in WGBuildResign.sh); without it notifications show the app icon instead of the sender's avatar
 
 official_notification_filtering_fragment = """
 <key>com.apple.developer.usernotifications.filtering</key>
@@ -652,13 +706,14 @@ plist_fragment(
     """
 )
 
+# WRAITH: the app (and its extensions) are shown as «Wraithgram»
 plist_fragment(
     name = "AppNameInfoPlist",
     extension = "plist",
     template =
     """
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     """
 )
 
@@ -1057,7 +1112,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Share</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1162,7 +1217,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationContent</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1270,7 +1325,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Widget</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1387,7 +1442,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.SiriIntents</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1437,7 +1492,10 @@ swift_library(
     module_name = "IntentsExtensionLib",
     srcs = glob([
         "SiriIntents/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: launch of Wraithgram in the Siri extension (ghost mode for Siri reads)
+        "//Wraithgram/WGHooks:SiriIntentsHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -1456,6 +1514,9 @@ swift_library(
         "//submodules/PasscodeCore",
         "//Telegram:GeneratedSources",
         "//submodules/WidgetItems:WidgetItems",
+        # WRAITH: Wraithgram core and the shared part of the features
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
     ],
 )
 
@@ -1550,7 +1611,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.BroadcastUpload</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1644,7 +1705,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationService</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1697,6 +1758,7 @@ ios_extension(
     ],
 )
 
+# WRAITH: CFBundleDisplayName below is «Wraithgram»
 plist_fragment(
     name = "TelegramInfoPlist",
     extension = "plist",
@@ -1713,11 +1775,11 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
-    <string>Telegram</string>
+    <string>Wraithgram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
@@ -1775,17 +1837,17 @@ plist_fragment(
     <key>NSCameraUsageDescription</key>
     <string>We need this so that you can take and share photos and videos.</string>
     <key>NSContactsUsageDescription</key>
-    <string>Telegram stores your contacts heavily encrypted in the cloud to let you connect with your friends across all your devices.</string>
+    <string>Telegram stores your contacts heavily encrypted in the cloud to let you connect with your friends across all your devices.</string> <!-- WRAITH: Telegram's cloud, the name stays -->
     <key>NSFaceIDUsageDescription</key>
     <string>You can use Face ID to unlock the app.</string>
     <key>NSLocationAlwaysUsageDescription</key>
-    <string>When you send your location to your friends, Telegram needs access to show them a map. You also need this to send locations from an Apple Watch.</string>
+    <string>When you send your location to your friends, Wraithgram needs access to show them a map. You also need this to send locations from an Apple Watch.</string> <!-- WRAITH: app name -->
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>When you send your location to your friends, Telegram needs access to show them a map.</string>
+    <string>When you send your location to your friends, Wraithgram needs access to show them a map.</string> <!-- WRAITH: app name -->
     <key>NSMicrophoneUsageDescription</key>
     <string>We need this so that you can record and share voice messages and videos with sound.</string>
     <key>NSMotionUsageDescription</key>
-    <string>When you send your location to your friends, Telegram needs access to show them a map.</string>
+    <string>When you send your location to your friends, Wraithgram needs access to show them a map.</string> <!-- WRAITH: app name -->
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>We need this so that you can share photos and videos from your photo library.</string>
     <key>NSPhotoLibraryUsageDescription</key>
@@ -1886,6 +1948,51 @@ plist_fragment(
             </dict>
         </dict>
     </array>
+    <!-- WRAITH: Wraithgram mask packages (.ggmask, JSON) shared by the mask studio; no document type until the app opens them -->
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.json</string>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeDescription</key>
+            <string>Wraithgram Mask</string>
+            <key>UTTypeIdentifier</key>
+            <string>org.wraithgram.mask</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>ggmask</string>
+                </array>
+            </dict>
+        </dict>
+        <!-- WRAITH: Wraithgram badge packages (.ggbadge, JSON — the old client's format) of «Бейджи» -->
+        <dict>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.json</string>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeDescription</key>
+            <string>Wraithgram Badge</string>
+            <key>UTTypeIdentifier</key>
+            <string>org.wraithgram.badge</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>ggbadge</string>
+                </array>
+                <key>public.mime-type</key>
+                <array>
+                    <string>application/x-ggbadge</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <key>UIApplicationSupportsIndirectInputEvents</key>
@@ -1922,6 +2029,7 @@ apple_prebuilt_watchos_application(
 
 ios_application(
     name = "Telegram",
+    bundle_name = "Wraithgram", # WRAITH: Wraithgram.app with the Wraithgram executable, as in the old client
     bundle_id = "{telegram_bundle_id}".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -1938,11 +2046,17 @@ ios_application(
         ":VersionInfoPlist",
         ":RequiredDeviceCapabilitiesPlist",
         ":UrlTypesInfoPlist",
+        ":WGAppGroupInfoPlist", # WRAITH: app group override
     ],
+    # CUSTOMGRAM: merge — Jerkgram's 13.2 icon set and primary icon are kept;
+    # Wraithgram's primary icon stays an alternate icon (see alternate_icons below).
+    # WRAITH: Wraithgram's primary icon
+    # WRAITH: client branding — Telegram's own icons are not shipped (owner, 2026-10-27), only Wraithgram's
     app_icons = [ ":{}_icon".format(name) for name in composer_icon_folders ],
     primary_app_icon = "JerkgramGlassReveal",
     alternate_icons = [
-        ":{}".format(name) for name in alternate_icon_folders
+        # WRAITH: Wraithgram's app icon (Wraith); the identifier is the `.alticon` folder name
+        "//Wraithgram/Features/Interface:WraithAppIcon",
     ],
     resources = [
         ":LaunchScreen",
@@ -1977,6 +2091,8 @@ ios_application(
         ":embedWatchAppSetting": ":TelegramWatchApp",
         "//conditions:default": None,
     }),
+    # WRAITH: the VLESS core framework, opened with dlopen only when the VPN is on (Wraithgram/Features/Vless/README.md); runs before signing
+    ipa_post_processor = "//Wraithgram/Features/Vless:EmbedXrayCore",
     deps = [
         ":Main",
         ":Lib",

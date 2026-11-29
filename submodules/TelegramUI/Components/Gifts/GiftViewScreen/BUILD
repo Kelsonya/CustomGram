@@ -5,7 +5,10 @@ swift_library(
     module_name = "GiftViewScreen",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: menu items of a gift's screen (WGGiftViewHooks, fake gifts), owned by W4-1
+        "//Wraithgram/Features/ProfileExport:GiftViewScreenHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -79,6 +82,9 @@ swift_library(
         "//submodules/Speak",
         "//submodules/TextSelectionNode",
         "//submodules/TranslateUI",
+        # WRAITH: WGHookPoint and ContextMenuItem for WGGiftViewHooks
+        "//Wraithgram/WGCore:WGCore",
+        "//submodules/ContextUI:ContextUI",
     ],
     visibility = [
         "//visibility:public",

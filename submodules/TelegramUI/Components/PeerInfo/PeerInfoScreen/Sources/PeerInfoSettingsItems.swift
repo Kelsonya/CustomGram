@@ -13,6 +13,9 @@ import DeviceAccess
 import TelegramStringFormatting
 import PeerNameColorItem
 import WalletContext
+import WGHooks // WRAITH: settings tab points
+import WGCore // WRAITH: text of the account limit
+import WGFeaturesShared // WRAITH: Swiftgram-parity settings (W5-SG)
 
 // Login persists bot identity before account activation; ownPeer can lack botInfo.
 private func jerkgramSettingsIsBotAccount(hasBotInfo: Bool, persistentMarker: Bool) -> Bool {
@@ -198,6 +201,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
                 }))
             }
             
+            items[.accounts]!.append(PeerInfoScreenActionItem(id: 100, text: presentationData.strings.Settings_AddAccount, icon: PresentationResourcesItemList.plusIconImage(presentationData.theme), action: {
+                interaction.openSettings(.addAccount)
+            }))
+        } else if WGExtrasPolicy.alwaysShowsAddAccount { // WRAITH: «Добавить аккаунт» with a single account too (WGExtrasPolicy.alwaysShowsAddAccount)
             items[.accounts]!.append(PeerInfoScreenActionItem(id: 100, text: presentationData.strings.Settings_AddAccount, icon: PresentationResourcesItemList.plusIconImage(presentationData.theme), action: {
                 interaction.openSettings(.addAccount)
             }))
@@ -528,12 +535,16 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         interaction.openSettings(.tips)
     }))
     
+    // WRAITH: Wraithgram rows and hidden Telegram rows of the Settings tab (WGSettingsTabHooks)
+    let wgBottomSections = wgApplySettingsTabHooks(&items, context: context, presentationData: presentationData)
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []
     for section in SettingsSection.allCases {
         if let sectionItems = items[section], !sectionItems.isEmpty {
             result.append((section, sectionItems))
         }
     }
+    // WRAITH: see WGSettingsTabHooks above (shortcuts under «Мой профиль», rows at the bottom)
+    wgInsertSettingsTabSections(&result, wgBottomSections)
     return result
 }
 
@@ -646,7 +657,9 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(((UserDefaults.standard.object(forKey: "jerkgram.Appearance.HideOwnPhone") as? Bool) ?? false) ? "" : (user.phone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? "")), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
+        // WRAITH: features may hide or replace the shown number (WGPeerInfoHooks.displayedPhoneNumber)
+        let jerkgramHidesPhone = (UserDefaults.standard.object(forKey: "jerkgram.Appearance.HideOwnPhone") as? Bool) ?? false
+        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(jerkgramHidesPhone ? "" : (WGPeerInfoHooks.phone(user.phone, peerId: user.id, context: context).flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? "")), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
             interaction.openSettings(.phoneNumber)
         }))
     }
@@ -728,7 +741,9 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
         }
     }
     
-    items[.account]!.append(PeerInfoScreenCommentItem(id: ItemAddAccountHelp, text: hasPremiumAccounts ? presentationData.strings.Settings_AddAnotherAccount_PremiumHelp : presentationData.strings.Settings_AddAnotherAccount_Help))
+    // WRAITH: the help names the account limit when Premium no longer changes it (WGLimitHooks.accountLimit), not Telegram's "three / four"
+    let wgAddAccountHelp: String? = WGLimitHooks.premiumRaisesAccountLimit ? nil : WGStrings.AccountLimit.addAccountHelp(count: WGLimitHooks.maximumNumberOfAccounts(isPremium: false))
+    items[.account]!.append(PeerInfoScreenCommentItem(id: ItemAddAccountHelp, text: wgAddAccountHelp ?? (hasPremiumAccounts ? presentationData.strings.Settings_AddAnotherAccount_PremiumHelp : presentationData.strings.Settings_AddAnotherAccount_Help)))
     
     items[.logout]!.append(PeerInfoScreenActionItem(id: ItemLogout, text: presentationData.strings.Settings_Logout, color: .destructive, alignment: .center, action: {
         interaction.openSettings(.logout)

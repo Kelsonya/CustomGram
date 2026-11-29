@@ -7,11 +7,21 @@ swift_library(
     module_name = "ChatListUI",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: Wraithgram hook points (chat list points compile in via the filegroup)
+        "//Wraithgram/WGHooks:ChatListUIHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
+        # WRAITH: Wraithgram hook points (chat list points compile in via the filegroup)
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/WGHooks:WGHooks",
+        # WRAITH: Swiftgram-parity settings (W5-SG)
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
+        # WRAITH: checkmark colors of the rows (appearance snapshot)
+        "//Wraithgram/Features/Appearance:WGAppearanceSettings",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",

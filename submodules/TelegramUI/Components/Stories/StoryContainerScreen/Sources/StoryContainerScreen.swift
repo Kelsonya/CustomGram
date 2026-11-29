@@ -19,6 +19,7 @@ import TooltipUI
 import ChatEntityKeyboardInputNode
 import notify
 import TelegramNotices
+import WGHooks // WRAITH: warning before stories are viewed (WGStoryHooks.openGate)
 
 func hasFirstResponder(_ view: UIView) -> Bool {
     if view.isFirstResponder {
@@ -443,6 +444,10 @@ private final class StoryContainerScreenComponent: Component {
         private var isDisplayingInteractionGuide: Bool = false
         private var displayInteractionGuideDisposable: Disposable?
         
+        // WRAITH: warning before stories are viewed (SG-D1): playback waits, views are held until the answer
+        private var wgHoldsStoryViews: Bool = false
+        private var wgHeldStoryViews: [EngineStoryId] = []
+        
         private var previousSeekTime: Double?
         private var initialSeekTimestamp: Double?
         
@@ -765,6 +770,23 @@ private final class StoryContainerScreenComponent: Component {
             self.stealthModeDisposable?.dispose()
             self.stealthModeTimer?.invalidate()
             self.displayInteractionGuideDisposable?.dispose()
+        }
+        
+        // WRAITH: the answer to the warning before stories (SG-D1): watch → the held views go out; close → the viewer closes
+        private func wgStoryWarningAnswered(watch: Bool) {
+            self.wgHoldsStoryViews = false
+            let held = self.wgHeldStoryViews
+            self.wgHeldStoryViews.removeAll()
+            if !watch {
+                self.environment?.controller()?.dismiss()
+                return
+            }
+            if let component = self.component {
+                for id in held {
+                    component.content.markAsSeen(id: id)
+                }
+            }
+            self.state?.updated(transition: .immediate)
         }
         
         override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -1402,6 +1424,9 @@ private final class StoryContainerScreenComponent: Component {
                     }
                 })
                 
+                // WRAITH: ask once per opening whether to warn first (WGStoryHooks.openGate, SG-D1)
+                self.wgHoldsStoryViews = WGStoryHooks.interceptOpen(WGStoryOpenRequest(context: component.context, peerId: component.content.stateValue?.slice?.peer.id, controller: environment.controller()), completion: { [weak self] watch in self?.wgStoryWarningAnswered(watch: watch) })
+                
                 update = true
             }
             
@@ -1591,6 +1616,7 @@ private final class StoryContainerScreenComponent: Component {
             if self.isDisplayingInteractionGuide {
                 isProgressPaused = true
             }
+            if self.wgHoldsStoryViews { isProgressPaused = true } // WRAITH: waiting for the answer to the warning (SG-D1)
             
             var contentDerivedBottomInset: CGFloat = environment.safeInsets.bottom
             
@@ -1845,6 +1871,8 @@ private final class StoryContainerScreenComponent: Component {
                                     guard let self, let component = self.component else {
                                         return
                                     }
+                                    // WRAITH: a view waits for the answer to the warning (SG-D1)
+                                    if self.wgHoldsStoryViews { self.wgHeldStoryViews.append(id); return }
                                     component.content.markAsSeen(id: id)
                                 },
                                 reorder: { [weak self] in

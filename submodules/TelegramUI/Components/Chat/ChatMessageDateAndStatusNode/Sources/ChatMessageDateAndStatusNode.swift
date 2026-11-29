@@ -13,6 +13,8 @@ import AnimationCache
 import MultiAnimationRenderer
 import TelegramStringFormatting
 import StaticGlassBackground
+import WGAppearanceSettings // WRAITH: appearance snapshot
+import WGHooks // WRAITH: status-line icons (WGStatusIcon)
 
 private func maybeAddRotationAnimation(_ layer: CALayer, duration: Double) {
     if let _ = layer.animation(forKey: "clockFrameAnimation") {
@@ -334,6 +336,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
     private var clockMinNode: ASImageNode?
     private let dateNode: TextNode
     private var impressionIcon: ASImageNode?
+    private var wgStatusIconNode: ASImageNode? // WRAITH: a feature's flat icon before the time (WGStatusIcon)
     private var reactionNodes: [MessageReaction.Reaction: StatusReactionNode] = [:]
     private let reactionButtonsContainer = ReactionButtonsAsyncLayoutContainer()
     private var reactionButtonNode: HighlightTrackingButtonNode?
@@ -407,6 +410,8 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
         let reactionButtonsContainer = self.reactionButtonsContainer
         
         return { [weak self] arguments in
+            // WRAITH: status line options of the appearance snapshot (edited, time, views, comments, reactions)
+            let arguments = wgApplyAppearance(arguments)
             let dateColor: UIColor
             var backgroundImage: UIImage?
             var blurredBackgroundColor: (UIColor, Bool)?
@@ -498,8 +503,10 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                 dateColor = arguments.presentationData.theme.theme.chat.message.outgoing.secondaryTextColor
                 outgoingStatus = status
                 leftInset = 5.0
-                loadedCheckFullImage = PresentationResourcesChat.chatOutgoingFullCheck(arguments.presentationData.theme.theme, size: checkSize)
-                loadedCheckPartialImage = PresentationResourcesChat.chatOutgoingPartialCheck(arguments.presentationData.theme.theme, size: checkSize)
+                // WRAITH: custom checkmark colors, read and unread apart (appearance.checkmarks.*)
+                let wgChecks = wgCustomCheckImages(status: status, size: checkSize)
+                loadedCheckFullImage = wgChecks?.full ?? PresentationResourcesChat.chatOutgoingFullCheck(arguments.presentationData.theme.theme, size: checkSize)
+                loadedCheckPartialImage = wgChecks?.partial ?? PresentationResourcesChat.chatOutgoingPartialCheck(arguments.presentationData.theme.theme, size: checkSize)
                 clockFrameImage = graphics.clockBubbleOutgoingFrameImage
                 clockMinImage = graphics.clockBubbleOutgoingMinImage
                 if arguments.impressionCount != nil {
@@ -617,6 +624,12 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                 updatedDateText = compactNumericCountString(impressionCount, decimalSeparator: arguments.presentationData.dateTimeFormat.decimalSeparator) + " " + updatedDateText
             }
             
+            // WRAITH: icons a feature put in the text as markers (the deleted mark) are drawn before it
+            let (wgDateText, wgStatusIcons) = WGStatusIcon.split(updatedDateText)
+            if !wgStatusIcons.isEmpty {
+                updatedDateText = wgDateText
+            }
+            let wgStatusIconImage = wgStatusIcons.first.flatMap { wgStatusIconTemplateImage($0, color: dateColor, height: floor(arguments.presentationData.fontSize.baseDisplaySize * 12.0 / 17.0)) }
             let dateFont = Font.regular(floor(arguments.presentationData.fontSize.baseDisplaySize * 11.0 / 17.0))
             let (date, dateApply) = dateLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: updatedDateText, font: dateFont, textColor: dateColor), backgroundColor: nil, maximumNumberOfLines: 1, truncationType: .middle, constrainedSize: arguments.constrainedSize, alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
             
@@ -644,6 +657,9 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
             } else {
                 currentImpressionIcon = nil
             }
+            // WRAITH: the feature icon sits between the views icon and the text (see wgStatusIconImage)
+            let wgStatusIconWidth: CGFloat = wgStatusIconImage.flatMap { image in image.size.width + (updatedDateText.isEmpty ? 0.0 : 2.0) } ?? 0.0
+            impressionWidth += wgStatusIconWidth
             
             var repliesIconSize = CGSize()
             if let repliesImage = repliesImage {
@@ -1218,6 +1234,33 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                             impressionIcon.removeFromSupernode()
                             strongSelf.impressionIcon = nil
                         }
+                        // WRAITH: the feature icon right before the text (WGStatusIcon)
+                        if let wgStatusIconImage {
+                            let iconNode: ASImageNode
+                            if let current = strongSelf.wgStatusIconNode {
+                                iconNode = current
+                            } else {
+                                iconNode = ASImageNode()
+                                iconNode.isLayerBacked = true
+                                iconNode.displayWithoutProcessing = true
+                                iconNode.displaysAsynchronously = false
+                                strongSelf.wgStatusIconNode = iconNode
+                                strongSelf.addSubnode(iconNode)
+                            }
+                            if iconNode.image !== wgStatusIconImage {
+                                iconNode.image = wgStatusIconImage
+                            }
+                            let iconSize = wgStatusIconImage.size
+                            let iconFrame = CGRect(origin: CGPoint(x: leftOffset + leftInset + backgroundInsets.left + impressionWidth - wgStatusIconWidth, y: backgroundInsets.top + 1.0 + offset + verticalInset + floor((date.size.height - iconSize.height) / 2.0)), size: iconSize)
+                            if iconNode.frame.isEmpty {
+                                iconNode.frame = iconFrame
+                            } else {
+                                animation.animator.updateFrame(layer: iconNode.layer, frame: iconFrame, completion: nil)
+                            }
+                        } else if let iconNode = strongSelf.wgStatusIconNode {
+                            strongSelf.wgStatusIconNode = nil
+                            iconNode.removeFromSupernode()
+                        }
                         
                         animation.animator.updateFrame(layer: strongSelf.dateNode.layer, frame: CGRect(origin: CGPoint(x: leftOffset + leftInset + backgroundInsets.left + impressionWidth, y: backgroundInsets.top + 1.0 + offset + verticalInset), size: date.size), completion: nil)
                         
@@ -1272,7 +1315,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                                 strongSelf.checkSentNode = checkSentNode
                                 strongSelf.addSubnode(checkSentNode)
                                 animateSentNode = animation.isAnimated
-                            } else if themeUpdated {
+                            } else if themeUpdated || checkSentNode.image !== loadedCheckFullImage { // WRAITH: the color follows the read state
                                 checkSentNode.image = loadedCheckFullImage
                             }
                             
@@ -1296,7 +1339,7 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
                                 checkReadNode.image = loadedCheckPartialImage
                                 strongSelf.checkReadNode = checkReadNode
                                 strongSelf.addSubnode(checkReadNode)
-                            } else if themeUpdated {
+                            } else if themeUpdated || checkReadNode.image !== loadedCheckPartialImage { // WRAITH: the color follows the read state
                                 checkReadNode.image = loadedCheckPartialImage
                             }
                         
@@ -1581,5 +1624,99 @@ public class ChatMessageDateAndStatusNode: ASDisplayNode {
 }
 
 public func shouldDisplayInlineDateReactions(message: EngineMessage, isPremium: Bool, forceInline: Bool) -> Bool {
+    // WRAITH: hidden reactions (appearance.messages.hideReactions). Upstream never asks for inline
+    // reactions, so «inline» here always means «hidden»: no footer, and the status line drops them.
+    let snapshot = WGAppearanceSnapshot.current
+    if snapshot.hideReactionsInChats || snapshot.hideReactionsInChannels {
+        if let channel = message.peers[message.id.peerId] as? TelegramChannel, case .broadcast = channel.info {
+            return snapshot.hideReactionsInChannels
+        } else {
+            return snapshot.hideReactionsInChats
+        }
+    }
     return false
+}
+
+// WRAITH: the status line options of the appearance snapshot. Read once per layout of the line.
+private func wgApplyAppearance(_ arguments: ChatMessageDateAndStatusNode.Arguments) -> ChatMessageDateAndStatusNode.Arguments {
+    let snapshot = WGAppearanceSnapshot.current
+    let hidesReactions = arguments.layoutInput.displayInlineReactions
+    if !snapshot.hideEdited && !snapshot.hideTime && !snapshot.hideViewCounts && !snapshot.hideChannelComments && !hidesReactions {
+        return arguments
+    }
+    var arguments = arguments
+    if snapshot.hideEdited {
+        arguments.edited = false
+    }
+    if snapshot.hideTime {
+        // The time goes, a feature's icon stays (WGStatusIcon markers).
+        arguments.dateText = String(arguments.dateText.filter { WGStatusIcon(rawValue: $0) != nil })
+    }
+    if snapshot.hideViewCounts {
+        arguments.impressionCount = nil
+    }
+    if snapshot.hideChannelComments {
+        arguments.replyCount = 0
+    }
+    if hidesReactions {
+        arguments.reactions = []
+        arguments.reactionPeers = []
+    }
+    return arguments
+}
+
+// WRAITH: a feature's status-line icon (WGStatusIcon): the template tinted with the time's color and
+// scaled to the line, cached per (icon, color, height).
+private var wgStatusIconImages: [String: UIImage] = [:]
+private let wgStatusIconImagesLock = NSLock()
+
+private func wgStatusIconTemplateImage(_ icon: WGStatusIcon, color: UIColor, height: CGFloat) -> UIImage? {
+    let key = "\(icon.rawValue)|\(color.argb)|\(height)"
+    wgStatusIconImagesLock.lock()
+    if let image = wgStatusIconImages[key] {
+        wgStatusIconImagesLock.unlock()
+        return image
+    }
+    wgStatusIconImagesLock.unlock()
+    guard let source = UIImage(bundleImageName: icon.imageName), source.size.height > 0.0 else {
+        return nil
+    }
+    let size = CGSize(width: ceil(source.size.width * height / source.size.height), height: height)
+    // CG coordinates (not `rotatedContext`): the mask is drawn upright.
+    guard let image = generateImage(size, contextGenerator: { size, context in
+        context.clear(CGRect(origin: CGPoint(), size: size))
+        if let cgImage = source.cgImage {
+            context.clip(to: CGRect(origin: CGPoint(), size: size), mask: cgImage)
+            context.setFillColor(color.cgColor)
+            context.fill(CGRect(origin: CGPoint(), size: size))
+        }
+    }) else {
+        return nil
+    }
+    wgStatusIconImagesLock.lock()
+    wgStatusIconImages[key] = image
+    wgStatusIconImagesLock.unlock()
+    return image
+}
+
+// WRAITH: checkmarks of the user's colors: both checks in the read color once read, the single check
+// in the unread color before that. nil = the theme's checkmarks.
+private func wgCustomCheckImages(status: ChatMessageDateAndStatusOutgoingType, size: CGFloat) -> (full: UIImage?, partial: UIImage?)? {
+    let snapshot = WGAppearanceSnapshot.current
+    if snapshot.readCheckRGB == nil && snapshot.unreadCheckRGB == nil {
+        return nil
+    }
+    guard case let .Sent(read) = status else {
+        return nil
+    }
+    let rgb: UInt32?
+    if read {
+        rgb = snapshot.readCheckRGB
+    } else {
+        rgb = snapshot.unreadCheckRGB
+    }
+    guard let rgb else {
+        return nil
+    }
+    return (PresentationResourcesChat.wgChatOutgoingCheck(partial: false, rgb: rgb, size: size), PresentationResourcesChat.wgChatOutgoingCheck(partial: true, rgb: rgb, size: size))
 }

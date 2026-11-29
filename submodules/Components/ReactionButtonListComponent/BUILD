@@ -24,6 +24,8 @@ swift_library(
         "//submodules/TelegramUI/Components/MultiAnimationRenderer:MultiAnimationRenderer",
         "//submodules/TextFormat:TextFormat",
         "//submodules/AppBundle",
+        # WRAITH: small reactions (WGAppearanceSnapshot.current)
+        "//Wraithgram/Features/Appearance:WGAppearanceSettings",
         "//submodules/TelegramUI/Components/AnimatedTextComponent",
         "//submodules/TelegramUI/Components/StaticGlassBackground",
     ],

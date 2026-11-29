@@ -282,7 +282,7 @@ public final class MessageReactionButtonsNode: ASDisplayNode {
             constrainedWidth: constrainedWidth
         )
         
-        let itemSpacing: CGFloat = 6.0
+        let itemSpacing: CGFloat = 6.0 * wgReactionScale() // WRAITH: small reactions
         
         var reactionButtonsSize = CGSize()
         var currentRowWidth: CGFloat = 0.0

@@ -199,18 +199,20 @@ func deleteMessagesInteractively(transaction: Transaction, stateManager: Account
 
     if !ghostBasePhysicalDeleteMessageIds.isEmpty {
         let ghostBasePhysicalIds = ghostBasePhysicalDeleteMessageIds.map(\.messageId)
+        // WRAITH: features may keep the user's own messages deleted for everyone (WGUpdateHooks.messagesWillBeDeleted)
+        let ghostBaseIdsToDelete = type == .forEveryone ? wgMessageIdsToDelete(ghostBasePhysicalIds, source: .localForEveryone, transaction: transaction, accountPeerId: stateManager?.accountPeerId) : ghostBasePhysicalIds
         ghostBaseRemoveDeletedMediaCacheEntries(
             mediaBox: postbox.mediaBox,
-            messageIds: ghostBasePhysicalIds
+            messageIds: ghostBaseIdsToDelete
         )
         _internal_deleteMessages(
             transaction: transaction,
             mediaBox: postbox.mediaBox,
-            ids: ghostBasePhysicalIds
+            ids: ghostBaseIdsToDelete
         )
+        stateManager?.notifyDeletedMessages(messageIds: ghostBaseIdsToDelete)
     }
-
-    stateManager?.notifyDeletedMessages(messageIds: ghostBasePhysicalDeleteMessageIds.map(\.messageId))
+    
     
     if !uniqueIds.isEmpty && removeIfPossiblyDelivered {
         stateManager?.removePossiblyDeliveredMessages(uniqueIds: uniqueIds)

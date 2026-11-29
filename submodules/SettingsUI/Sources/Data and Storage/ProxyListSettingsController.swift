@@ -10,6 +10,9 @@ import PresentationDataUtils
 import AccountContext
 import ShareController
 import UrlEscaping
+// WRAITH: the row that leads to the subscription VPN screen (WGVpnEntryPoint, filled by WGVless)
+import WGCore
+import WGFeaturesShared
 
 private final class ProxySettingsControllerArguments {
     let toggleEnabled: (Bool) -> Void
@@ -20,6 +23,8 @@ private final class ProxySettingsControllerArguments {
     let setServerWithRevealedOptions: (ProxyServerSettings?, ProxyServerSettings?) -> Void
     let toggleUseForCalls: (Bool) -> Void
     let shareProxyList: () -> Void
+    // WRAITH: opens the subscription VPN screen (set only when there is an account context)
+    var wgOpenVpn: (() -> Void)?
     
     init(toggleEnabled: @escaping (Bool) -> Void, addNewServer: @escaping () -> Void, activateServer: @escaping (ProxyServerSettings) -> Void, editServer: @escaping (ProxyServerSettings) -> Void, removeServer: @escaping (ProxyServerSettings) -> Void, setServerWithRevealedOptions: @escaping (ProxyServerSettings?, ProxyServerSettings?) -> Void, toggleUseForCalls: @escaping (Bool) -> Void, shareProxyList: @escaping () -> Void) {
         self.toggleEnabled = toggleEnabled
@@ -38,6 +43,7 @@ private enum ProxySettingsControllerSection: Int32 {
     case servers
     case share
     case calls
+    case wgVpn // WRAITH: subscription VPN row
 }
 
 private enum ProxyServerAvailabilityStatus: Equatable {
@@ -80,6 +86,7 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
     case shareProxyList(PresentationTheme, String)
     case useForCalls(PresentationTheme, String, Bool)
     case useForCallsInfo(PresentationTheme, String)
+    case wgVpn(String, String) // WRAITH: subscription VPN row (title, state)
     
     var section: ItemListSectionId {
         switch self {
@@ -91,6 +98,8 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
                 return ProxySettingsControllerSection.share.rawValue
             case .useForCalls, .useForCallsInfo:
                 return ProxySettingsControllerSection.calls.rawValue
+            case .wgVpn: // WRAITH: subscription VPN row
+                return ProxySettingsControllerSection.wgVpn.rawValue
         }
     }
     
@@ -110,6 +119,8 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
                 return .index(4)
             case .useForCallsInfo:
                 return .index(5)
+            case .wgVpn: // WRAITH: subscription VPN row
+                return .index(6)
         }
     }
     
@@ -153,6 +164,12 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
                 }
             case let .useForCallsInfo(lhsTheme, lhsText):
                 if case let .useForCallsInfo(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
+            case let .wgVpn(lhsTitle, lhsState): // WRAITH: subscription VPN row
+                if case let .wgVpn(rhsTitle, rhsState) = rhs, lhsTitle == rhsTitle, lhsState == rhsState {
                     return true
                 } else {
                     return false
@@ -207,6 +224,12 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
                         return true
                 }
             case .useForCallsInfo:
+                // WRAITH: the subscription VPN row comes last
+                if case .wgVpn = rhs {
+                    return true
+                }
+                return false
+            case .wgVpn: // WRAITH: subscription VPN row
                 return false
         }
     }
@@ -248,6 +271,10 @@ private enum ProxySettingsControllerEntry: ItemListNodeEntry {
                 }, tag: ProxySettingsEntryTag.useForCalls)
             case let .useForCallsInfo(_, text):
                 return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+            case let .wgVpn(title, state): // WRAITH: opens the subscription VPN screen
+                return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: state, sectionId: self.section, style: .blocks, action: {
+                    arguments.wgOpenVpn?()
+                })
         }
     }
 }
@@ -419,6 +446,14 @@ public func proxySettingsController(accountManager: AccountManager<TelegramAccou
     }, shareProxyList: {
        shareProxyListImpl?()
     })
+    // WRAITH: the subscription VPN screen opens from here (WGVpnEntryPoint, set by WGVless)
+    if let context, WGVpnEntryPoint.makeScreen != nil {
+        arguments.wgOpenVpn = {
+            if let screen = WGVpnEntryPoint.makeScreen?(context) as? ViewController {
+                pushControllerImpl?(screen)
+            }
+        }
+    }
     
     let proxySettings = Promise<ProxySettings>()
     proxySettings.set(accountManager.sharedData(keys: [SharedDataKeys.proxySettings])
@@ -470,7 +505,12 @@ public func proxySettingsController(accountManager: AccountManager<TelegramAccou
         }
         
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(presentationData.strings.SocksProxySetup_Title), leftNavigationButton: leftNavigationButton, rightNavigationButton: rightNavigationButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: proxySettingsControllerEntries(theme: presentationData.theme, strings: presentationData.strings, state: state, proxySettings: proxySettings, statuses: statuses, connectionStatus: connectionStatus), style: .blocks, ensureVisibleItemTag: focusOnItemTag)
+        var entries = proxySettingsControllerEntries(theme: presentationData.theme, strings: presentationData.strings, state: state, proxySettings: proxySettings, statuses: statuses, connectionStatus: connectionStatus)
+        // WRAITH: with the VPN on, Telegram's proxy is its loopback entry, which is not in this list
+        if arguments.wgOpenVpn != nil, let vpnState = WGVpnEntryPoint.stateText?() {
+            entries.append(.wgVpn(WGStrings.Vless.Menu.enable, vpnState))
+        }
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, ensureVisibleItemTag: focusOnItemTag)
         
         return (controllerState, (listState, arguments))
     }

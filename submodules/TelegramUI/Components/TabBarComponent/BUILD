@@ -7,7 +7,10 @@ swift_library(
     module_name = "TabBarComponent",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: tab bar style point (organizer, labels, height — W2-5)
+        "//Wraithgram/Features/Interface:TabBarComponentPointSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -26,6 +29,8 @@ swift_library(
         "//submodules/SearchBarNode",
         "//submodules/TelegramUI/Components/TabSelectionRecognizer",
         "//submodules/TelegramUI/Components/TabBarLayout",
+        # WRAITH: hook points
+        "//Wraithgram/WGCore:WGCore",
     ],
     visibility = [
         "//visibility:public",

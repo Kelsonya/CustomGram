@@ -69,12 +69,13 @@ final class PeerInfoEditingAvatarOverlayNode: ASDisplayNode {
         
         let transition = ContainedViewLayoutTransition.animated(duration: 0.2, curve: .linear)
         
-        let clipStyle: AvatarNodeClipStyle
+        var clipStyle: AvatarNodeClipStyle // WRAITH: var — square avatars adjust it below
         if case let .channel(channel) = peer, channel.isForumOrMonoForum {
             clipStyle = .roundedRect
         } else {
             clipStyle = .round
         }
+        clipStyle = wgAvatarClipStyle(clipStyle) // WRAITH: square avatars (WGAvatarHooks.shape)
         
         var isPersonal = false
         if let updatingAvatar, case let .image(image) = updatingAvatar, image.isPersonal {
@@ -133,7 +134,7 @@ final class PeerInfoEditingAvatarOverlayNode: ASDisplayNode {
                 case .round:
                     self.updatingAvatarOverlay.image = generateFilledCircleImage(diameter: avatarSize, color: UIColor(white: 0.0, alpha: 0.4), backgroundColor: nil)
                 case .roundedRect:
-                    self.updatingAvatarOverlay.image = generateFilledRoundedRectImage(size: CGSize(width: avatarSize, height: avatarSize), cornerRadius: avatarSize * 0.25, color: UIColor(white: 0.0, alpha: 0.4), backgroundColor: nil)
+                    self.updatingAvatarOverlay.image = generateFilledRoundedRectImage(size: CGSize(width: avatarSize, height: avatarSize), cornerRadius: wgAvatarRoundedRectRadius(avatarSize, upstream: avatarSize * 0.25), color: UIColor(white: 0.0, alpha: 0.4), backgroundColor: nil) // WRAITH: square avatars
                 default:
                     break
                 }

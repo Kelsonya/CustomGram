@@ -9,6 +9,7 @@ import AccountContext
 import TelegramUniversalVideoContent
 import DeviceProximity
 import PeerMessagesMediaPlaylist
+import WGFeaturesShared // WRAITH: «без автовоспроизведения» (voice.disableAutoplay)
 
 private enum SharedMediaPlaybackItem: Equatable {
     case audio(MediaPlayer)
@@ -258,6 +259,11 @@ final class SharedMediaPlayer {
                                             strongSelf.playbackItem?.seek(0.0)
                                             strongSelf.playbackItem?.play()
                                         default:
+                                            // WRAITH: stop after a voice message / round video instead of playing the next one (voice.disableAutoplay)
+                                            if strongSelf.type == .voice && WGVoiceRecordingHooks.disablesNextVoiceAutoplay {
+                                                strongSelf.playedToEnd?()
+                                                return
+                                            }
                                             strongSelf.scheduledPlaybackAction = .play
                                             strongSelf.control(.next)
                                     }

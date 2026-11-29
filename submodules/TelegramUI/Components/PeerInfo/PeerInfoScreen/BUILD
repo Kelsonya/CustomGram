@@ -5,11 +5,20 @@ swift_library(
     module_name = "PeerInfoScreen",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: Wraithgram hook points and menu
+        "//Wraithgram/WGHooks:PeerInfoScreenHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
+        # WRAITH: Wraithgram hook points and menu
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/WGHooks:WGHooks",
+        "//Wraithgram/WGSettingsUI:WGSettingsUI",
+        # WRAITH: Swiftgram-parity settings (W5-SG)
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
         "//submodules/UrlWhitelist",
         "//submodules/TelegramUI/Components/NavigationBarNode",
         "//submodules/TelegramUI/Components/NavigationBarComponent",

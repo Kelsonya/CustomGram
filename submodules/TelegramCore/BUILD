@@ -7,7 +7,13 @@ swift_library(
     module_name = "TelegramCore",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: WGCore bridge (W1-1) and Core extension points compiled into TelegramCore
+        "//Wraithgram/WGCore:TelegramCoreBridgeSources",
+        "//Wraithgram/WGHooks:TelegramCoreHookSources",
+        # WRAITH: TelegramCore points of the Swiftgram-parity features (W5-SG)
+        "//Wraithgram/Features/Extras:TelegramCoreSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -31,6 +37,8 @@ swift_library(
         "//submodules/TelegramCore/FlatBuffers",
         "//submodules/TelegramCore/FlatSerialization",
         "//submodules/MurMurHash32",
+        # WRAITH: Wraithgram core (settings, hook points)
+        "//Wraithgram/WGCore:WGCore",
     ],
     visibility = [
         "//visibility:public",

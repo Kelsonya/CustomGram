@@ -16,6 +16,7 @@ import TextFormat
 import CompositeTextNode
 import ChatInterfaceState
 import TelegramNotices
+import WGFeaturesShared // WRAITH: Wraithgram message settings (W2-3)
 
 private func generateCloseIcon() -> UIImage {
     return generateImage(CGSize(width: 12.0, height: 12.0), contextGenerator: { size, context in
@@ -573,7 +574,7 @@ public final class ChatInputMessageAccessoryPanel: Component {
                 if thumbnailDimensions == nil {
                     thumbnailMediaReference = nil
                 }
-                thumbnailHasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute })
+                thumbnailHasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !WGMessagesPolicy.revealsSpoilers // WRAITH: anti-spoiler
                 thumbnailPeerId = message.id.peerId
                 if thumbnailMediaReference?.concrete(TelegramMediaImage.self) != nil {
                     isPhoto = true
@@ -599,7 +600,8 @@ public final class ChatInputMessageAccessoryPanel: Component {
                 if isText, message.richText != nil {
                     messageText = styleInstantPagePreview(attributedText, font: textFont, italicFont: Font.italic(14.0), textColor: environment.theme.chat.inputPanel.primaryTextColor)
                 } else if isText {
-                    let entities = (message._asMessage().textEntitiesAttribute?.entities ?? []).filter { entity in
+                    // WRAITH: anti-spoiler (WGMessagesPolicy.visibleEntities)
+                    let entities = WGMessagesPolicy.visibleEntities(message._asMessage().textEntitiesAttribute?.entities ?? []).filter { entity in
                         switch entity.type {
                         case .Spoiler, .CustomEmoji:
                             return true

@@ -1120,6 +1120,10 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
     
     private var isAvatarHidden: Bool = false
     
+    // WRAITH: online dot on the author's avatar (appearance.messages.authorOnline)
+    private var wgOnlineIndicator: WGAuthorOnlineIndicator?
+    private var wgAvatarShape = WGAvatarHooks.currentShape() // WRAITH: the avatar shape it was set with («Скругление углов»)
+
     private var trackingIsInHierarchy: Bool = false {
         didSet {
             if self.trackingIsInHierarchy != oldValue {
@@ -1166,6 +1170,8 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
         if let storyStats {
             self.updateStoryStats(storyStats: storyStats, theme: presentationData.theme.theme, force: true)
         }
+        // WRAITH: online dot on the author's avatar
+        self.wgOnlineIndicator = wgUpdateAuthorOnlineIndicator(self.wgOnlineIndicator, host: self.containerNode, context: context, peer: peer, theme: presentationData.theme.theme)
 
         self.containerNode.activated = { [weak self] gesture, _ in
             guard let strongSelf = self, let peer = strongSelf.peer?._asPeer() else {
@@ -1363,6 +1369,16 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
     public func updatePresentationData(_ presentationData: ChatPresentationData, context: AccountContext) {
         if self.presentationData !== presentationData {
             self.presentationData = presentationData
+            // WRAITH: an appearance change rebuilds the theme: the online dot follows the setting
+            self.wgOnlineIndicator = wgUpdateAuthorOnlineIndicator(self.wgOnlineIndicator, host: self.containerNode, context: context, peer: self.peer, theme: presentationData.theme.theme)
+            // WRAITH: «Скругление углов» changed while the header is on screen: the avatar is set again, in the new shape (WGAvatarHooks.shape)
+            let wgAvatarShape = WGAvatarHooks.currentShape()
+            if wgAvatarShape != self.wgAvatarShape {
+                self.wgAvatarShape = wgAvatarShape
+                if let peer = self.peer {
+                    self.setPeer(context: context, theme: presentationData.theme.theme, synchronousLoad: false, peer: peer, authorOfMessage: self.messageReference, emptyColor: .black)
+                }
+            }
             self.setNeedsLayout()
         }
     }
@@ -1376,6 +1392,7 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
         self.avatarNode.position = avatarFrame.center
         self.avatarNode.bounds = CGRect(origin: CGPoint(), size: avatarFrame.size)
         self.avatarNode.updateSize(size: avatarFrame.size)
+        self.wgOnlineIndicator?.layout(avatarSize: avatarHeaderSize()) // WRAITH: online dot
     }
 
     override public func animateRemoved(duration: Double) {

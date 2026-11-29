@@ -175,6 +175,8 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
         var seekFromMinTimestamp: Double?
         var audioBufferTimingState: AudioBufferTimingState?
         var videoRotationAngle: Double = 0.0
+        // WRAITH: playback equalizer of this player's audio (WGPlaybackEqualizer)
+        var wgEqualizer: WGPlaybackEqualizer?
     }
     
     private static let sharedDataQueue = Queue(name: "ChunkMediaPlayerV2-DataQueue")
@@ -284,8 +286,12 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
         self.playerNode = playerNode
         playerNode.externalVideoRotationAngle = 0.0
         
+        // WRAITH: playback equalizer kind: audio, round video or video (WGPlaybackEqualizer)
+        let wgEqualizerKind: WGPlaybackEqualizerKind = !video ? .audio : (isAudioVideoMessage ? .roundVideo : .video)
         self.loadedPartsMediaData = QueueLocalObject(queue: self.dataQueue, generate: {
-            return LoadedPartsMediaData()
+            let data = LoadedPartsMediaData()
+            data.wgEqualizer = WGPlaybackEqualizer(kind: wgEqualizerKind) // WRAITH: playback equalizer
+            return data
         })
         
         self.isSoundEnabled = enableSound
@@ -1378,6 +1384,7 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
                             sampleBuffer,
                             state: &loadedPartsMediaData.audioBufferTimingState
                         )
+                        loadedPartsMediaData.wgEqualizer?.process(sampleBuffer: sampleBuffer) // WRAITH: playback equalizer, in place
                     }
                     /*if !isVideo {
                         print("Enqueue audio \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value) next: \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value + 1024)")
@@ -1437,6 +1444,9 @@ public final class ChunkMediaPlayerV2: ChunkMediaPlayer {
                     /*if isVideo {
                         print("Enqueue video \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value)")
                     }*/
+                    if !isVideo {
+                        loadedPartsMediaData.wgEqualizer?.process(sampleBuffer: sampleBuffer) // WRAITH: playback equalizer, in place
+                    }
                     /*if !isVideo {
                         print("Enqueue audio \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value) next: \(CMSampleBufferGetPresentationTimeStamp(sampleBuffer).value + 1024)")
                     }*/

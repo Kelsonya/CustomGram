@@ -301,10 +301,14 @@ func processSecretChatIncomingDecryptedOperations(encryptionProvider: Encryption
                                                 }
                                             }
                                         }
-                                        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: filteredMessageIds)
+                                        // WRAITH: features may keep messages the other side deleted (WGUpdateHooks.messagesWillBeDeleted)
+                                        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: wgMessageIdsToDelete(filteredMessageIds, source: .secretChat, transaction: transaction, accountPeerId: nil))
                                     }
                                 case .clearHistory:
+                                    // WRAITH: features may keep a history the other side cleared (WGUpdateHooks.historyWillBeCleared)
+                                    if !wgKeepsClearedHistory(peerId: peerId, source: .secretChat, transaction: transaction) {
                                     _internal_clearHistory(transaction: transaction, mediaBox: mediaBox, peerId: peerId, threadId: nil, namespaces: .all)
+                                    } // WRAITH: end of the guard above
                                 case let .markMessagesContentAsConsumed(globallyUniqueIds):
                                     var messageIds: [MessageId] = []
                                     for id in globallyUniqueIds {

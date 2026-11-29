@@ -10,6 +10,8 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        # WRAITH: Wraithgram (W2-3)
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
         "//submodules/Display",
         "//submodules/AsyncDisplayKit",
         "//submodules/TelegramPresentationData",

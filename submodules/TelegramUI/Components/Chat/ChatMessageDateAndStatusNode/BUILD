@@ -12,6 +12,11 @@ swift_library(
         "-warnings-as-errors",
     ],
     deps = [
+        # WRAITH: Wraithgram hook points
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/WGHooks:WGHooks",
+        # WRAITH: appearance snapshot (status line, checkmarks, hidden reactions) — W2-4
+        "//Wraithgram/Features/Appearance:WGAppearanceSettings",
         "//submodules/AsyncDisplayKit",
         "//submodules/TelegramCore",
         "//submodules/Display",

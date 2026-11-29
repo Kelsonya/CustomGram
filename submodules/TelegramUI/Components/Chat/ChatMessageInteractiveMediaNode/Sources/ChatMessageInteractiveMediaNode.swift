@@ -36,6 +36,7 @@ import MediaResources
 import UIKitRuntimeUtils
 import ShimmerEffect
 import GlassBackgroundComponent
+import WGHooks // WRAITH: message decorations, capture protection
 
 private let statusGlassTintColor = GlassBackgroundView.TintColor(kind: .custom(style: .default, color: UIColor(white: 0.0, alpha: 0.3)))
 
@@ -962,7 +963,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                 }
             }
             
-            let hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute })
+            // WRAITH: anti-spoiler reveals media spoilers (WGMessageDecorationHooks)
+            let hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !WGMessageDecorationHooks.decoration(for: message, context: context).revealsSpoilers
             var isExtendedMediaPreview = false
             var isInlinePlayableVideo = false
             var isSticker = false
@@ -2090,7 +2092,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                             autoFetchFullSizeThumbnail: true,
                                             continuePlayingWithoutSoundOnLostAudioSession: isInlinePlayableVideo,
                                             placeholderColor: emptyColor,
-                                            captureProtected: isExtendedMedia || (!(((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenshots") as? Bool) ?? true) && ((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenRecording") as? Bool) ?? true)) && (associatedData.isCopyProtectionEnabled || message.isCopyProtected())),
+                                            captureProtected: WGChatScreenHooks.captureProtection(isExtendedMedia || (!(((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenshots") as? Bool) ?? true) && ((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenRecording") as? Bool) ?? true)) && (associatedData.isCopyProtectionEnabled || message.isCopyProtected())), context: context, chatLocation: .peer(id: message.id.peerId)), // WRAITH: screenshot bypass
                                             storeAfterDownload: { [weak context] in
                                                 guard let context, let peerId else {
                                                     return
@@ -2214,7 +2216,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                 }
                             }
                             
-                            if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }), strongSelf.extendedMediaOverlayNode == nil {
+                            if hasSpoiler, strongSelf.extendedMediaOverlayNode == nil { // WRAITH: anti-spoiler (see hasSpoiler)
                                 strongSelf.internallyVisible = false
                             }
                                                         
@@ -2392,7 +2394,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                             }
                             
                             if let updateImageSignal = updateImageSignal {
-                                strongSelf.imageNode.captureProtected = isExtendedMedia || (!(((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenshots") as? Bool) ?? true) && ((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenRecording") as? Bool) ?? true)) && (associatedData.isCopyProtectionEnabled || message.isCopyProtected()))
+                                // WRAITH: features may lift capture protection (WGChatScreenHooks.captureProtection)
+                                strongSelf.imageNode.captureProtected = WGChatScreenHooks.captureProtection(isExtendedMedia || (!(((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenshots") as? Bool) ?? true) && ((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenRecording") as? Bool) ?? true)) && (associatedData.isCopyProtectionEnabled || message.isCopyProtected())), context: context, chatLocation: .peer(id: message.id.peerId))
                                 strongSelf.imageNode.setSignal(updateImageSignal(synchronousLoads, false), attemptSynchronously: synchronousLoads)
 
                                 var imageDimensions: CGSize?
@@ -3232,7 +3235,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                 icon = .lock
             }
             displaySpoiler = true
-        } else if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
+        } else if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }), !(self.context.flatMap { WGMessageDecorationHooks.decoration(for: message, context: $0).revealsSpoilers } ?? false) { // WRAITH: anti-spoiler
             displaySpoiler = true
         } else if isSecretMedia {
             displaySpoiler = true

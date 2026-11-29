@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import TelegramPresentationData
 import TelegramUIPreferences
+import ChatListTitleView // WRAITH: chat list row style (WGChatListStyleHooks)
 
 public final class ChatListPresentationData {
     public let theme: PresentationTheme
@@ -11,6 +12,8 @@ public final class ChatListPresentationData {
     public let nameSortOrder: PresentationPersonNameOrder
     public let nameDisplayOrder: PresentationPersonNameOrder
     public let disableAnimations: Bool
+    // WRAITH: the look of the rows, taken once per presentation data (WGChatListStyleHooks.rowStyle)
+    public let wgRowStyle: WGChatListRowStyle
     
     public init(theme: PresentationTheme, fontSize: PresentationFontSize, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameSortOrder: PresentationPersonNameOrder, nameDisplayOrder: PresentationPersonNameOrder, disableAnimations: Bool) {
         self.theme = theme
@@ -20,5 +23,6 @@ public final class ChatListPresentationData {
         self.nameSortOrder = nameSortOrder
         self.nameDisplayOrder = nameDisplayOrder
         self.disableAnimations = disableAnimations
+        self.wgRowStyle = wgChatListRowStyle() // WRAITH: see the property
     }
 }

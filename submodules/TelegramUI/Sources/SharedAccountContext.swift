@@ -84,6 +84,7 @@ import StarsWithdrawalScreen
 import MiniAppListScreen
 import GiftOptionsScreen
 import GiftViewScreen
+import WGHooks // WRAITH: account points
 import StarsIntroScreen
 import WalletScreen
 import WalletReceiveScreen
@@ -386,6 +387,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         }
         
         self._currentPresentationData = Atomic(value: initialPresentationDataAndSettings.presentationData)
+        // WRAITH: Wraithgram's language follows Telegram's (WGLocalization)
+        wgTelegramLanguageDidChange(initialPresentationDataAndSettings.presentationData)
         self.currentAutomaticMediaDownloadSettings = initialPresentationDataAndSettings.automaticMediaDownloadSettings
         self.currentAutodownloadSettings = Atomic(value: initialPresentationDataAndSettings.autodownloadSettings)
         self.currentMediaInputSettings = Atomic(value: initialPresentationDataAndSettings.mediaInputSettings)
@@ -490,6 +493,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 OverlayStatusControllerAccessibilityStrings.done = next.strings.Common_Done
                 if stringsUpdated {
                     updateLegacyLocalization(strings: next.strings)
+                    // WRAITH: Wraithgram's language follows Telegram's (WGLocalization)
+                    wgTelegramLanguageDidChange(next)
                 }
                 if themeUpdated {
                     updateLegacyTheme()
@@ -1956,6 +1961,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func switchToAccount(id: AccountRecordId, fromSettingsController settingsController: ViewController? = nil, withChatListController chatListController: ViewController? = nil) {
+        // WRAITH: features may authenticate before switching (WGAccountsHooks.switchGate)
+        if WGAccountsHooks.interceptSwitch(to: id, proceed: { [weak self, weak settingsController, weak chatListController] in self?.switchToAccount(id: id, fromSettingsController: settingsController, withChatListController: chatListController) }) { return }
         if self.activeAccountsValue?.primary?.account.id == id {
             return
         }
@@ -2864,7 +2871,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             content = .group(messages: messages.map { ($0, true, .none, entryAttributes, nil) })
             chatLocation = .peer(id: messages.first!.id.peerId)
         } else {
-            content = .message(message: messages.first!, read: true, selection: .none, attributes: entryAttributes, location: nil)
+            // WRAITH: a menu preview may show an outgoing message as not read yet (WGPreviewMessageDecorations)
+            content = .message(message: messages.first!, read: !WGPreviewMessageDecorations.isUnread(messages.first!), selection: .none, attributes: entryAttributes, location: nil)
             chatLocation = .peer(id: messages.first!.id.peerId)
         }
         

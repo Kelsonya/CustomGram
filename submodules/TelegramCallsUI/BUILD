@@ -136,6 +136,11 @@ swift_library(
         "//submodules/TelegramUI/Components/AlertComponent",
         "//submodules/TelegramUI/Components/AlertComponent/AlertInputFieldComponent",
         "//submodules/TelegramUI/Components/GlassControls",
+        # WRAITH: extension points of Wraithgram call features (W3-3)
+        "//Wraithgram/Features/CallsMedia/Hooks:WGCallsMediaHooks",
+        "//Wraithgram/Features/CallsMedia/CallAudio:WGCallAudio",
+        # WRAITH: call camera points of Wraithgram (virtual camera capturer, W3-2)
+        "//Wraithgram/Features/CameraMasks:WGCallCameraHooks",
     ],
     visibility = [
         "//visibility:public",

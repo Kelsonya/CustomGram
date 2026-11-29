@@ -44,6 +44,7 @@ import PlainButtonComponent
 import BundleIconComponent
 import MarqueeComponent
 import EdgeEffect
+import WGHooks // WRAITH: peer info points
 
 private func jerkgramSettingsSubtitle(phone: String, username: String?) -> String {
     let usernameText = username.flatMap { $0.isEmpty ? nil : "@\($0)" } ?? ""
@@ -1364,7 +1365,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 title = "" //"\u{00A0}"
             }
             if title.isEmpty {
-                if case let .user(user) = peer, let phone = user.phone {
+                // WRAITH: features may hide or replace the shown number (WGPeerInfoHooks.displayedPhoneNumber)
+                if case let .user(user) = peer, let phone = WGPeerInfoHooks.phone(user.phone, peerId: user.id, context: self.context) {
                     title = formatPhoneNumber(context: self.context, number: phone)
                 } else if let addressName = peer.addressName {
                     title = "@\(addressName)"
@@ -1383,7 +1385,11 @@ final class PeerInfoHeaderNode: ASDisplayNode {
 
                 if let phonePreferenceTiming { self.ghostBasePerformanceProbe?.end(.headerPhonePreference, phonePreferenceTiming) }
 
-                let phone = hideOwnPhone || (user.phone ?? "").isEmpty ? "" : formatPhoneNumber(context: self.context, number: user.phone ?? "")
+                // WRAITH: features may hide or replace the shown number (WGPeerInfoHooks.displayedPhoneNumber)
+                var phone = ""
+                if !hideOwnPhone, let wgPhone = WGPeerInfoHooks.phone(user.phone, peerId: user.id, context: self.context) {
+                    phone = formatPhoneNumber(context: self.context, number: wgPhone)
+                }
                 subtitleStringText = jerkgramSettingsSubtitle(phone: phone, username: user.addressName)
                 subtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(17.0), color: .white)
                 smallSubtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(16.0), color: .white, shadowColor: titleShadowColor)
@@ -1544,7 +1550,9 @@ final class PeerInfoHeaderNode: ASDisplayNode {
 
         self.avatarListNode.avatarContainerNode.updateAccessibility(label: presentationData.strings.Privacy_ProfilePhoto, moreLabel: presentationData.strings.Common_More)
         
-        if let starRating = self.currentStarRating {
+        // WRAITH: a hidden rating badge takes no room either — the subtitle stays centered (WGPeerInfoHooks.hidesItem)
+        let wgHidesStarRating = WGPeerInfoHooks.hidesItem(.starRating, context: peer.flatMap { WGPeerInfoContext(context: self.context, peer: $0, chatPeer: nil, isSettings: self.isSettings, controller: nil) })
+        if let starRating = self.currentStarRating, !wgHidesStarRating {
             let subtitleRating: ComponentView<Empty>
             var subtitleRatingTransition = ComponentTransition(transition)
             if let current = self.subtitleRating {
@@ -2956,6 +2964,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
             self.updateAvatarMask(transition: .immediate)
         }
         
+        // WRAITH: header decorations — GIF background, avatar shape (WGPeerInfoHooks.headerDidLayout)
+        WGPeerInfoHooks.notifyHeaderDidLayout(WGPeerInfoHeader(context: self.context, peer: peer, isSettings: self.isSettings, node: self, width: width, height: resolvedHeight, transition: transition, backgroundContainerView: self.backgroundBannerView, titleStateViews: [TitleNodeStateRegular, TitleNodeStateExpanded].compactMap { self.titleNode.stateNode(forKey: $0)?.view })) // WRAITH: no rating view any more — a hidden rating badge is left out above (WGPeerInfoHooks.hidesItem)
         return resolvedHeight
     }
     

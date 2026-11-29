@@ -5,11 +5,18 @@ swift_library(
     module_name = "ChatMessageTextBubbleContentNode",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: the footnote under the text (WGMessageDecoration.footnote)
+        "//Wraithgram/WGHooks:ChatMessageTextBubbleContentNodeHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
+        # WRAITH: Wraithgram hook points
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/WGHooks:WGHooks",
+        "//submodules/TelegramPresentationData", # WRAITH: named by the footnote helper
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
         "//submodules/TelegramCore",

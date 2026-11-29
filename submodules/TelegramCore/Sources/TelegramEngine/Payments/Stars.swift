@@ -600,6 +600,7 @@ private final class StarsContextImpl {
     
     private let disposable = MetaDisposable()
     private var updateDisposable: Disposable?
+    private var wgInvalidationDisposable: Disposable? // WRAITH: re-publish on WGStarsHooks.invalidate()
     
     init(account: Account, ton: Bool) {
         assert(Queue.mainQueue().isCurrent())
@@ -621,12 +622,17 @@ private final class StarsContextImpl {
             self.updateState(StarsContext.State(flags: [], balance: balance, subscriptions: state.subscriptions, canLoadMoreSubscriptions: state.canLoadMoreSubscriptions, transactions: state.transactions, canLoadMoreTransactions: state.canLoadMoreTransactions, isLoading: false))
             self.load(force: true)
         })
+        // WRAITH: the shown balance follows a feature's change at once (WGStarsHooks.invalidate())
+        self.wgInvalidationDisposable = wgObserveStarsBalanceInvalidation(ton: ton, { [weak self] in
+            if let strongSelf = self, let state = strongSelf._state { strongSelf._statePromise.set(.single(wgDisplayedStarsState(state, ton: strongSelf.ton))) }
+        })
     }
     
     deinit {
         assert(Queue.mainQueue().isCurrent())
         self.disposable.dispose()
         self.updateDisposable?.dispose()
+        self.wgInvalidationDisposable?.dispose() // WRAITH: see wgInvalidationDisposable
     }
     
     private var previousLoadTimestamp: Double?
@@ -680,7 +686,7 @@ private final class StarsContextImpl {
             state.balance = ghostBaseBalance
         }
         self._state = state
-        self._statePromise.set(.single(state))
+        self._statePromise.set(.single(wgDisplayedStarsState(state, ton: self.ton))) // WRAITH: the balance as features show it (WGStarsHooks.displayedBalance); `_state` keeps the real one
     }
     
     var onUpdate: Signal<Void, NoError> {
@@ -1164,7 +1170,7 @@ public final class StarsContext {
     public var currentState: StarsContext.State? {
         var state: StarsContext.State?
         self.impl.syncWith { impl in
-            state = impl._state
+            state = impl._state.flatMap { wgDisplayedStarsState($0, ton: impl.ton) } // WRAITH: the balance as features show it (WGStarsHooks.displayedBalance)
         }
         return state
     }

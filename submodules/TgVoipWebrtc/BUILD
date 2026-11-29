@@ -302,6 +302,10 @@ objc_library(
         "//third-party/libyuv",
         "//third-party/td:TdBinding",
         "//third-party/wamr:wamr",
+        # WRAITH: call audio effects of SharedCallAudioDevice (W3-3)
+        "//Wraithgram/Features/CallsMedia/CallAudio:WGCallAudio",
+        # WRAITH: frame hook of the camera capturer for Wraithgram call masks (W3-2)
+        "//Wraithgram/Features/CameraMasks:WGCallFrameBridge",
     ],
     sdk_frameworks = [
         "Foundation",

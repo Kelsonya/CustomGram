@@ -23,6 +23,7 @@ import UndoUI
 import HorizontalTabsComponent
 import GlassBackgroundComponent
 import EdgeEffect
+import WGHooks // WRAITH: capture protection
 
 final class PeerInfoPaneWrapper {
     let key: PeerInfoPaneKey
@@ -458,7 +459,8 @@ private final class PeerInfoPendingPane {
     ) {
         let (chatLocationPeerId, chatLocation, chatLocationContextHolder) = peerInfoSharedMediaChatLocation(peerId: peerId, chatLocation: chatLocation, chatLocationContextHolder: chatLocationContextHolder, sharedMediaFromForumTopic: sharedMediaFromForumTopic)
         
-        var captureProtected = peerInfoIsCopyProtected(data: data, sharedMediaFromForumTopic: sharedMediaFromForumTopic)
+        // WRAITH: features may lift capture protection of shared media (WGChatScreenHooks.captureProtection)
+        var captureProtected = WGChatScreenHooks.captureProtection(peerInfoIsCopyProtected(data: data, sharedMediaFromForumTopic: sharedMediaFromForumTopic), context: context, chatLocation: .peer(id: peerId))
         let paneNode: PeerInfoPaneNode
         switch key {
         case .gifts:

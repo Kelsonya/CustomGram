@@ -1,0 +1,109 @@
+# Builds an IPA to re-sign on the device (build-system/WGBuildResign.sh) on a GitHub-hosted Mac.
+#
+# Run it in your own fork: Actions -> "Build IPA for re-signing" -> Run workflow. The IPA is uploaded as
+# a workflow artifact (kept for a few days), never as a release.
+#
+# Your keys: repository secrets TELEGRAM_API_ID and TELEGRAM_API_HASH (from https://my.telegram.org).
+# Without them the build uses Telegram's own public values from the template and warns about it.
+#
+# Telegram is a large build and the standard runner is small (3 cores, 7 GB of memory): a test run on
+# xcode-27 took about 1 hour 20 minutes. The job stops after 6 hours.
+
+name: Build IPA for re-signing
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "Your bundle ID (not ph.telegra.Telegraph), e.g. com.yourname.customgram"
+        required: true
+      build_number:
+        description: "Build number"
+        required: true
+        default: "1"
+      runner:
+        description: "Runner label; it must have the Xcode version from versions.json"
+        required: true
+        default: "xcode-27"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select the Xcode from versions.json
+        run: |
+          XCODE_VERSION="$(python3 -c 'import json; print(json.load(open("versions.json"))["xcode"])')"
+          XCODE_PATH="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$XCODE_PATH" ]; then
+            echo "::error::$XCODE_PATH is not on this runner. Installed: $(echo /Applications/Xcode_*.app)"
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          # Some third-party build files name /Applications/Xcode.app; on the runner it is a symlink to the
+          # default Xcode, which the next step removes.
+          if [ -L /Applications/Xcode.app ] || [ ! -e /Applications/Xcode.app ]; then
+            sudo ln -sfn "$XCODE_PATH" /Applications/Xcode.app
+          fi
+          echo "XCODE_PATH=$XCODE_PATH" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Free disk space
+        run: |
+          df -h /
+          for xcode in /Applications/Xcode_*.app; do
+            [ "$(cd "$xcode" && pwd -P)" = "$(cd "$XCODE_PATH" && pwd -P)" ] || sudo rm -rf "$xcode"
+          done
+          sudo rm -rf "$HOME/Library/Android" /usr/local/share/dotnet "$HOME/.dotnet" "$HOME/hostedtoolcache" || true
+          df -h /
+
+      - name: Write the configuration
+        env:
+          API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          BUNDLE_ID: ${{ inputs.bundle_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          config = json.load(open("build-system/wraithgram-configuration.example.json"))
+          config.pop("_warning", None)
+          if os.environ.get("API_ID") and os.environ.get("API_HASH"):
+              config["api_id"] = os.environ["API_ID"]
+              config["api_hash"] = os.environ["API_HASH"]
+          else:
+              print("::warning::TELEGRAM_API_ID / TELEGRAM_API_HASH secrets are not set: building with Telegram's own api_id 8.")
+          config["bundle_id"] = os.environ["BUNDLE_ID"].strip()
+          json.dump(config, open("build-system/wraithgram-configuration.json", "w"), indent=2)
+          PY
+
+      - name: Build
+        env:
+          WG_BAZEL_CACHE: ""
+          WG_BUILD_LOG: ${{ runner.temp }}/wg-build.log
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: build-system/WGBuildResign.sh "$BUILD_NUMBER"
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CustomGram-for-resign-${{ inputs.build_number }}
+          path: build-output/ipa/Wraithgram-for-resign.ipa
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Upload the build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/wg-build.log
+          retention-days: 3
+          if-no-files-found: ignore

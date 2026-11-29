@@ -7,8 +7,14 @@ swift_library(
     module_name = "NotificationServiceExtensionLib",
     srcs = glob([
         "Sources/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: Wraithgram launch and push-content point in the extension
+        "//Wraithgram/WGHooks:NotificationServiceHookSources",
+    ],
     deps = [
+        # WRAITH: Wraithgram core and the light shared part of the features
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
         "//submodules/Postbox:Postbox",
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/BuildConfig:BuildConfig",

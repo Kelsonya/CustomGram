@@ -5,11 +5,17 @@ swift_library(
     module_name = "ChatMessageBubbleItemNode",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: call-site helpers of the bubble (taps, quick translate button)
+        "//Wraithgram/WGHooks:ChatMessageBubbleItemNodeHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
+        # WRAITH: Wraithgram hook points
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/WGHooks:WGHooks",
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
         "//submodules/SSignalKit/SwiftSignalKit",

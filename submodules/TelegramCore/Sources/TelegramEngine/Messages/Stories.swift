@@ -2128,6 +2128,8 @@ func _internal_markStoryAsSeen(account: Account, peerId: PeerId, id: Int32, asPi
             }
             #endif
             
+            // WRAITH: features may keep a story view on the device (WGPresenceHooks.sendReadReceipt)
+            if !wgShouldSendReadReceipt(peerId: peerId, kind: .storyView(id: id), accountPeerId: account.peerId) { return .complete() }
             return account.network.request(Api.functions.stories.incrementStoryViews(peer: inputPeer, id: [id]))
             |> `catch` { _ -> Signal<Api.Bool, NoError> in
                 return .single(.boolFalse)

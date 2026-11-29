@@ -576,6 +576,8 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             
             let useTempAuthKeys: Bool = true
             
+            // WRAITH: features may change initConnection fields, e.g. the device model (WGNetworkHooks.initConnection)
+            apiEnvironment = wgApplyInitConnectionParameters(apiEnvironment, accountId: accountId, supplementary: supplementary, testingEnvironment: testingEnvironment)
             let context = MTContext(serialization: serialization, encryptionProvider: arguments.encryptionProvider, apiEnvironment: apiEnvironment, isTestingEnvironment: testingEnvironment, useTempAuthKeys: useTempAuthKeys)
             context.refreshesTemporaryKeys = !supplementary
             
@@ -659,6 +661,8 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             #endif
             
             if !supplementary {
+                // WRAITH: features may switch off the dns.google.com source of the backup addresses (WGNetworkHooks.disableGoogleDns)
+                wgApplyGoogleDnsPolicy()
                 context.setDiscoverBackupAddressListSignal(MTBackupAddressSignals.fetchBackupIps(testingEnvironment, currentContext: context, additionalSource: wrappedAdditionalSource, phoneNumber: phoneNumber, mainDatacenterId: datacenterId))
                 let externalRequestVerificationStream = arguments.externalRequestVerificationStream
                 context.setExternalRequestVerification({ nonce in

@@ -128,6 +128,8 @@ public struct ProxySettings: Codable, Equatable {
     
     public var effectiveActiveServer: ProxyServerSettings? {
         if self.enabled, let activeServer = self.activeServer {
+            // WRAITH: features may bypass the proxy for now, e.g. while a VPN is up (WGNetworkHooks.useProxy)
+            if !wgShouldUseProxy(activeServer) { return nil }
             return activeServer
         } else {
             return nil

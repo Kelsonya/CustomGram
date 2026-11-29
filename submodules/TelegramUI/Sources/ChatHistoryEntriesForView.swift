@@ -12,6 +12,7 @@ import TextFormat
 import Markdown
 import Display
 import TelegramStringFormatting
+import WGHooks // WRAITH: chat screen points
 
 struct ChatHistoryEntriesForViewState {
     private var messageStableIdToLocalId: [UInt32: Int64] = [:]
@@ -189,6 +190,10 @@ func chatHistoryEntriesForView(
         }
         
         if pendingRemovedMessages.contains(message.id) {
+            continue
+        }
+        // WRAITH: features may hide messages, e.g. of blocked users (WGChatScreenHooks.hidesMessage)
+        if WGChatScreenHooks.hidesMessage(message, context: context, location: location) {
             continue
         }
         

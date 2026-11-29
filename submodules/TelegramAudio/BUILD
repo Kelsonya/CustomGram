@@ -7,12 +7,17 @@ swift_library(
     module_name = "TelegramAudio",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: built-in microphone policy of the voice zone (W3-1)
+        "//Wraithgram/Features/Voice:TelegramAudioPoints",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+        # WRAITH: hook point container (WGHookPoint)
+        "//Wraithgram/WGCore:WGCore",
     ],
     visibility = [
         "//visibility:public",

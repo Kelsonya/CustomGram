@@ -311,6 +311,7 @@ public struct ChatListNodeState: Equatable {
     public var selectedPeerMap: [EnginePeer.Id: EnginePeer]
     public var selectedThreadIds: Set<Int64>
     public var archiveStoryState: StoryState?
+    public var wgAccessoryPeerIds: Set<EnginePeer.Id> = Set() // WRAITH: chats a feature decorates in place of the preview (WGChatListHooks.accessoryPeers)
     
     public init(
         presentationData: ChatListPresentationData,
@@ -385,6 +386,9 @@ public struct ChatListNodeState: Equatable {
             return false
         }
         if lhs.archiveStoryState != rhs.archiveStoryState {
+            return false
+        }
+        if lhs.wgAccessoryPeerIds != rhs.wgAccessoryPeerIds { // WRAITH: see wgAccessoryPeerIds
             return false
         }
         return true
@@ -1341,6 +1345,7 @@ public final class ChatListNode: ListViewImpl {
     private let chatListLocation = ValuePromise<ChatListNodeLocation>()
     private let chatListDisposable = MetaDisposable()
     private var activityStatusesDisposable: Disposable?
+    private var wgAccessoryPeersDisposable: Disposable? // WRAITH: see ChatListNodeState.wgAccessoryPeerIds
     
     private let scrollToTopOptionPromise = Promise<ChatListGlobalScrollOption>(.none)
     public var scrollToTopOption: Signal<ChatListGlobalScrollOption, NoError> {
@@ -2192,7 +2197,7 @@ public final class ChatListNode: ListViewImpl {
         let chatListFilters: Signal<[ChatListFilter]?, NoError>
         if case .chatList = mode {
             chatListFilters = combineLatest(queue: .mainQueue(),
-                context.engine.peers.updatedChatListFilters(),
+                wgChatListFolders(context.engine.peers.updatedChatListFilters(), context: context), // WRAITH: no tag of a hidden folder on chat rows (WGChatListHooks.folders)
                 context.engine.data.subscribe(
                     TelegramEngine.EngineData.Item.ChatList.FiltersDisplayTags()
                 )
@@ -2252,7 +2257,7 @@ public final class ChatListNode: ListViewImpl {
             
             let innerIsMainTab = location == .chatList(groupId: .root) && chatListFilter == nil
             
-            var (rawEntries, isLoading) = chatListNodeEntriesForView(view: update.list, state: state, savedMessagesPeer: savedMessagesPeer, foundPeers: state.foundPeers, hideArchivedFolderByDefault: hideArchivedFolderByDefault, displayArchiveIntro: displayArchiveIntro, mode: mode, chatListLocation: location, contacts: contacts, accountPeerId: accountPeerId, isMainTab: innerIsMainTab)
+            var (rawEntries, isLoading) = chatListNodeEntriesForView(view: update.list, state: state, savedMessagesPeer: savedMessagesPeer, foundPeers: state.foundPeers, hideArchivedFolderByDefault: hideArchivedFolderByDefault, displayArchiveIntro: displayArchiveIntro, mode: mode, chatListLocation: location, contacts: contacts, accountPeerId: accountPeerId, isMainTab: innerIsMainTab, wgContext: context) // WRAITH: promoted chat policy (WGChatListHooks.hidesPromoChat)
             if isSideList, case .savedMessagesChats = location, let parentPeer = accountIsPremiumAndPeer.parentPeer, let allThreadsEntry = chatListSideListAllThreadsEntry(entries: rawEntries, parentPeer: parentPeer) {
                 rawEntries.append(allThreadsEntry)
                 rawEntries.sort()
@@ -2967,6 +2972,17 @@ public final class ChatListNode: ListViewImpl {
             }
         })
         
+        // WRAITH: rows of chats a feature decorates (download status) re-lay out when the set changes (WGChatListHooks.accessoryPeers)
+        if case .chatList = location, let wgAccessoryPeers = wgChatListAccessoryPeers(context: context) {
+            self.wgAccessoryPeersDisposable = (wgAccessoryPeers |> deliverOnMainQueue).startStrict(next: { [weak self] peerIds in
+                self?.updateState { state in
+                    var state = state
+                    state.wgAccessoryPeerIds = peerIds
+                    return state
+                }
+            })
+        }
+        
         self.reorderItem = { [weak self] fromIndex, toIndex, transactionOpaqueState -> Signal<Bool, NoError> in
             guard let strongSelf = self, let filteredEntries = (transactionOpaqueState as? ChatListOpaqueTransactionState)?.chatListView.filteredEntries else {
                 return .single(false)
@@ -3254,6 +3270,7 @@ public final class ChatListNode: ListViewImpl {
         self.pollFilterUpdatesDisposable?.dispose()
         self.chatFilterUpdatesDisposable?.dispose()
         self.updateIsMainTabDisposable?.dispose()
+        self.wgAccessoryPeersDisposable?.dispose() // WRAITH: see wgAccessoryPeersDisposable
     }
     
     func updateFilter(_ filter: ChatListFilter?) {

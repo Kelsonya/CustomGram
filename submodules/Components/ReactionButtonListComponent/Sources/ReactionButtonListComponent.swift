@@ -11,6 +11,7 @@ import AnimatedAvatarSetNode
 import ReactionImageComponent
 import WebPBinding
 import AnimationCache
+import WGAppearanceSettings // WRAITH: small reactions
 import MultiAnimationRenderer
 import EmojiTextAttachmentView
 import TextFormat
@@ -338,6 +339,15 @@ public final class ReactionIconView: PortalSourceView {
     }
 }
 
+// WRAITH: small reactions. One scale for the whole button (1.0 = Telegram's size); read once per layout pass.
+public func wgReactionScale() -> CGFloat {
+    return WGAppearanceSnapshot.current.reactionScale
+}
+
+private func wgReactionCounterFontSize(scale: CGFloat) -> CGFloat {
+    return scale == 1.0 ? 11.0 : ceil(11.0 * scale)
+}
+
 private final class ReactionImageCache {
     static let shared = ReactionImageCache()
     
@@ -377,6 +387,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
             var extractedSize: CGSize
             var counter: Counter?
             var isTag: Bool
+            var scale: CGFloat // WRAITH: small reactions
         }
         
         private struct AnimationState {
@@ -569,9 +580,9 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
                             
                             let textOrigin: CGFloat
                             if layout.isTag {
-                                textOrigin = 32.0
+                                textOrigin = 32.0 * layout.scale // WRAITH: small reactions
                             } else {
-                                textOrigin = 36.0
+                                textOrigin = 36.0 * layout.scale // WRAITH: small reactions
                             }
                             
                             var leftTextOrigin = textOrigin
@@ -628,7 +639,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
                                             } else {
                                                 previousColor = foregroundColor.withMultipliedAlpha(previousComponentAlpha)
                                             }
-                                            let string = NSAttributedString(string: previousComponent.string, font: Font.medium(11.0), textColor: previousColor)
+                                            let string = NSAttributedString(string: previousComponent.string, font: Font.medium(wgReactionCounterFontSize(scale: layout.scale)), textColor: previousColor)
                                             string.draw(at: previousComponent.bounds.origin.offsetBy(dx: componentOrigin, dy: floorToScreenPixels(size.height - previousComponent.bounds.height) / 2.0 + previousComponentVerticalOffset))
                                         }
                                     } else {
@@ -649,7 +660,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
                                 } else {
                                     currentColor = foregroundColor.withMultipliedAlpha(componentAlpha)
                                 }
-                                let string = NSAttributedString(string: component.string, font: Font.medium(11.0), textColor: currentColor)
+                                let string = NSAttributedString(string: component.string, font: Font.medium(wgReactionCounterFontSize(scale: layout.scale)), textColor: currentColor)
                                 string.draw(at: component.bounds.origin.offsetBy(dx: componentOrigin, dy: floorToScreenPixels(size.height - component.bounds.height) / 2.0 + componentVerticalOffset))
                                 
                                 leftTextOrigin += component.bounds.width
@@ -667,7 +678,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
                             }
                             animationFraction = animationState.curve.solve(at: animationFraction)
                             
-                            let center = CGPoint(x: 21.0, y: size.height / 2.0)
+                            let center = CGPoint(x: 21.0 * layout.scale, y: size.height / 2.0) // WRAITH: small reactions
                             let diameter = 0.0 * (1.0 - animationFraction) + (size.width - center.x) * 2.0 * animationFraction
                             
                             context.beginPath()
@@ -709,6 +720,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
     fileprivate final class CounterLayout {
         struct Spec: Equatable {
             var stringComponents: [String]
+            var fontSize: CGFloat = 11.0 // WRAITH: small reactions
         }
         
         struct Component: Equatable {
@@ -716,15 +728,19 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
             var bounds: CGRect
         }
         
-        private static let maxDigitWidth: CGFloat = {
+        private static func measureMaxDigitWidth(fontSize: CGFloat) -> CGFloat {
             var maxWidth: CGFloat = 0.0
             for i in 0 ... 9 {
-                let string = NSAttributedString(string: "\(i)", font: Font.medium(11.0), textColor: .black)
+                let string = NSAttributedString(string: "\(i)", font: Font.medium(fontSize), textColor: .black)
                 let boundingRect = string.boundingRect(with: CGSize(width: 100.0, height: 100.0), options: .usesLineFragmentOrigin, context: nil)
                 maxWidth = max(maxWidth, boundingRect.width)
             }
             return ceil(maxWidth)
-        }()
+        }
+        
+        private static let maxDigitWidth: CGFloat = CounterLayout.measureMaxDigitWidth(fontSize: 11.0)
+        // WRAITH: small reactions (a fixed font size, measured once)
+        private static let maxDigitWidthSmall: CGFloat = CounterLayout.measureMaxDigitWidth(fontSize: wgReactionCounterFontSize(scale: 0.77))
         
         let spec: Spec
         let components: [Component]
@@ -752,13 +768,13 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
                 for i in 0 ..< spec.stringComponents.count {
                     let component = spec.stringComponents[i]
                     
-                    let string = NSAttributedString(string: component, font: Font.medium(11.0), textColor: .black)
+                    let string = NSAttributedString(string: component, font: Font.medium(spec.fontSize), textColor: .black)
                     let boundingRect = string.boundingRect(with: CGSize(width: 100.0, height: 100.0), options: .usesLineFragmentOrigin, context: nil)
                     
                     resultComponents.append(Component(string: component, bounds: boundingRect))
                     
                     if i == spec.stringComponents.count - 1 && component[component.startIndex].isNumber {
-                        resultSize.width += CounterLayout.maxDigitWidth
+                        resultSize.width += spec.fontSize == 11.0 ? CounterLayout.maxDigitWidth : (spec.fontSize == wgReactionCounterFontSize(scale: 0.77) ? CounterLayout.maxDigitWidthSmall : CounterLayout.measureMaxDigitWidth(fontSize: spec.fontSize))
                     } else {
                         resultSize.width += boundingRect.width
                     }
@@ -779,6 +795,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
     fileprivate final class Layout {
         struct Spec: Equatable {
             var component: ReactionButtonComponent
+            var scale: CGFloat // WRAITH: small reactions
         }
         
         let spec: Spec
@@ -825,11 +842,15 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
         }
         
         static func calculate(spec: Spec, currentLayout: Layout?) -> Layout {
-            let sideInsets: CGFloat = 11.0
-            let height: CGFloat = 30.0
-            let spacing: CGFloat = 2.0
+            // WRAITH: small reactions (scale 1.0 gives Telegram's 11 / 30 / 2 / 20)
+            let scale = spec.scale
+            let isScaled = scale != 1.0
+            let sideInsets: CGFloat = isScaled ? floor(11.0 * scale) : 11.0
+            let height: CGFloat = isScaled ? round(30.0 * scale) : 30.0
+            let spacing: CGFloat = isScaled ? round(2.0 * scale) : 2.0
+            let counterFontSize = wgReactionCounterFontSize(scale: scale)
             
-            let boundingImageSize = CGSize(width: 20.0, height: 20.0)
+            let boundingImageSize = isScaled ? CGSize(width: round(20.0 * scale), height: round(20.0 * scale)) : CGSize(width: 20.0, height: 20.0)
             let imageSize: CGSize = boundingImageSize
             
             var counterComponents: [String] = []
@@ -861,7 +882,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
             
             let imageFrame: CGRect
             if spec.component.isTag {
-                imageFrame = CGRect(origin: CGPoint(x: 6.0 + floorToScreenPixels((boundingImageSize.width - imageSize.width) / 2.0), y: floorToScreenPixels((height - imageSize.height) / 2.0)), size: imageSize)
+                imageFrame = CGRect(origin: CGPoint(x: 6.0 * scale + floorToScreenPixels((boundingImageSize.width - imageSize.width) / 2.0), y: floorToScreenPixels((height - imageSize.height) / 2.0)), size: imageSize)
             } else {
                 imageFrame = CGRect(origin: CGPoint(x: sideInsets + floorToScreenPixels((boundingImageSize.width - imageSize.width) / 2.0), y: floorToScreenPixels((height - imageSize.height) / 2.0)), size: imageSize)
             }
@@ -872,11 +893,11 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
             var size = CGSize(width: boundingImageSize.width + sideInsets * 2.0, height: height)
             var extractedSize = size
             if !spec.component.avatarPeers.isEmpty {
-                size.width += 4.0 + 24.0
+                size.width += (4.0 + 24.0) * scale
                 if spec.component.avatarPeers.count > 1 {
-                    size.width += CGFloat(spec.component.avatarPeers.count - 1) * 12.0
+                    size.width += CGFloat(spec.component.avatarPeers.count - 1) * 12.0 * scale
                 } else {
-                    size.width -= 2.0
+                    size.width -= 2.0 * scale
                 }
                 extractedSize = size
             } else if spec.component.isTag && !hasTitle {
@@ -885,7 +906,8 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
             } else {
                 do {
                     let counterSpec = CounterLayout.Spec(
-                        stringComponents: counterComponents
+                        stringComponents: counterComponents,
+                        fontSize: counterFontSize
                     )
                     let counterValue: CounterLayout
                     if let currentCounter = currentLayout?.counterLayout, currentCounter.spec == counterSpec {
@@ -908,7 +930,8 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
                 }
                 do {
                     let extractedCounterSpec = CounterLayout.Spec(
-                        stringComponents: extractedCounterComponents
+                        stringComponents: extractedCounterComponents,
+                        fontSize: counterFontSize
                     )
                     let extractedCounterValue: CounterLayout
                     if let currentExtractedCounter = currentLayout?.extractedCounterLayout, currentExtractedCounter.spec == extractedCounterSpec {
@@ -962,7 +985,8 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
                 size: size,
                 extractedSize: extractedSize,
                 counter: backgroundCounter,
-                isTag: spec.component.isTag
+                isTag: spec.component.isTag,
+                scale: scale
             )
             
             return Layout(
@@ -1313,12 +1337,12 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
             let avatarsSize = avatarsView.update(
                 context: layout.spec.component.context,
                 content: content,
-                itemSize: CGSize(width: 24.0, height: 24.0),
-                customSpacing: 10.0,
+                itemSize: CGSize(width: 24.0 * layout.spec.scale, height: 24.0 * layout.spec.scale), // WRAITH: small reactions
+                customSpacing: 10.0 * layout.spec.scale,
                 animation: animation,
                 synchronousLoad: false
             )
-            animation.animator.updateFrame(layer: avatarsView.layer, frame: CGRect(origin: CGPoint(x: floorToScreenPixels(layout.imageFrame.midX + layout.imageSize.width / 2.0) + 4.0, y: floorToScreenPixels((layout.size.height - avatarsSize.height) / 2.0)), size: CGSize(width: avatarsSize.width, height: avatarsSize.height)), completion: nil)
+            animation.animator.updateFrame(layer: avatarsView.layer, frame: CGRect(origin: CGPoint(x: floorToScreenPixels(layout.imageFrame.midX + layout.imageSize.width / 2.0) + 4.0 * layout.spec.scale, y: floorToScreenPixels((layout.size.height - avatarsSize.height) / 2.0)), size: CGSize(width: avatarsSize.width, height: avatarsSize.height)), completion: nil)
         } else if let avatarsView = self.avatarsView {
             self.avatarsView = nil
             if animation.isAnimated {
@@ -1338,7 +1362,7 @@ public final class ReactionButtonAsyncNode: ContextControllerSourceView {
         let currentLayout = item?.view.layout
         
         return { component in
-            let spec = Layout.Spec(component: component)
+            let spec = Layout.Spec(component: component, scale: wgReactionScale()) // WRAITH: small reactions
             
             let layout: Layout
             if let currentLayout = currentLayout, currentLayout.spec == spec {

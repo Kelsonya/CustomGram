@@ -9,6 +9,9 @@ swift_library(
     copts = [
         "-warnings-as-errors",
     ],
+    deps = [
+        "//submodules/BuildConfig:BuildConfig", # WRAITH: app group of a re-signed app
+    ],
     visibility = [
         "//visibility:public",
     ],
@@ -22,6 +25,9 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
+    ],
+    deps = [
+        "//submodules/BuildConfig:BuildConfig", # WRAITH: app group of a re-signed app
     ],
     visibility = [
         "//visibility:public",

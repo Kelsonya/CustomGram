@@ -222,6 +222,7 @@ extension PeerInfoScreenNode {
             }
             push(usernameSetupController(context: self.context))
         case .addAccount:
+            // WRAITH: the account limit (WGLimitHooks.accountLimit) is read from AccountUtils; 13.2 adds the account without a local gate
             self.context.sharedContext.beginNewAuth(
                 testingEnvironment: self.context.account.testingEnvironment
             )

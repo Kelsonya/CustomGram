@@ -34,6 +34,7 @@ import PeerInfoScreen
 import PeerInfoStoryGridScreen
 import ShareWithPeersScreen
 import ChatEmptyNode
+import WGHooks // WRAITH: root and lifecycle points
 import NewsScreen
 
 private class DetailsChatPlaceholderNode: ASDisplayNode, NavigationDetailsPlaceholderNode {
@@ -382,9 +383,11 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         }
         accountSettingsController.parentController = self
         controllers.append(accountSettingsController)
+        // WRAITH: features may reorder, hide or add tabs (WGRootHooks.tabControllers)
+        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: contactsController, calls: showCallsTab ? callListController : nil, chatList: chatListController, settings: accountSettingsController))
                 
         let chatsIndex = controllers.firstIndex(where: { $0 === chatListController }) ?? 0
-        tabBarController.setControllers(controllers, selectedIndex: restoreSettignsController != nil ? (controllers.count - 1) : chatsIndex)
+        tabBarController.setControllers(controllers, selectedIndex: WGRootHooks.selectedIndex(controllers, preferred: restoreSettignsController != nil ? accountSettingsController : chatListController, fallback: restoreSettignsController != nil ? (controllers.count - 1) : chatsIndex)) // WRAITH: selection after WGRootHooks.tabControllers
         
         self.callListController = callListController
         self.newsController = newsController
@@ -392,6 +395,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         self.accountSettingsController = accountSettingsController
         self.rootTabController = tabBarController
         self.pushViewController(tabBarController, animated: false)
+        // WRAITH: per-account UI machinery of features starts here (WGLifecycleHooks.rootControllersDidLoad)
+        WGLifecycleHooks.notifyRootControllersDidLoad(context: self.context, navigationController: self)
     }
         
     public func updateRootControllers(showCallsTab: Bool, showNewsTab: Bool) {
@@ -407,6 +412,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         }
         controllers.append(self.chatListController!)
         controllers.append(self.accountSettingsController!)
+        // WRAITH: features may reorder, hide or add tabs (WGRootHooks.tabControllers)
+        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: self.contactsController!, calls: showCallsTab ? self.callListController : nil, chatList: self.chatListController!, settings: self.accountSettingsController!))
 
         // A removed selected tab would otherwise fall back to index 0: select Chats instead.
         var selectedIndex: Int?
@@ -952,7 +959,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
                         defer {
                             EngineTempBox.shared.dispose(tempFile)
                         }
-                        if let imageData = compressImageToJPEG(image, quality: 0.7, tempFilePath: tempFile.path) {
+                        if let imageData = compressImageToJPEG(image, quality: WGOutgoingImageHooks.jpegQuality(0.7, hd: false), tempFilePath: tempFile.path) { // WRAITH: photo quality setting (WGOutgoingImageHooks.parameters)
                             media = .image(dimensions: dimensions, data: imageData, stickers: result.stickers)
                         }
                     case let .video(content, firstFrameImage, values, duration, dimensions):
@@ -1058,6 +1065,10 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     
         if let index = rootTabController.controllers.firstIndex(where: { $0 is PeerInfoScreenImpl }) {
             rootTabController.selectedIndex = index
+        } else { // WRAITH: the tab can be hidden (WGRootHooks.tabControllers): the screen opens over the chats, with «Back»
+            let contactsController = ContactsController(context: self.context)
+            contactsController.navigationItem.leftBarButtonItem = nil
+            self.pushViewController(contactsController, animated: true)
         }
         
         let contactsController = ContactsController(context: self.context)

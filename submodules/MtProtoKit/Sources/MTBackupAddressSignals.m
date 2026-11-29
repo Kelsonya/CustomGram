@@ -1,3 +1,4 @@
+#import <stdatomic.h>
 #import <MtProtoKit/MTBackupAddressSignals.h>
 
 #import <MtProtoKit/MTSignal.h>
@@ -83,7 +84,14 @@ static NSData *base64_decode(NSString *str) {
     }
 }
 
+// WRAITH: see setGoogleDnsDisabled: in the header.
+static _Atomic(bool) wgGoogleDnsDisabled = false;
+
 @implementation MTBackupAddressSignals
+
++ (void)setGoogleDnsDisabled:(bool)disabled {
+    atomic_store(&wgGoogleDnsDisabled, disabled);
+}
 
 + (bool)checkIpData:(MTBackupDatacenterData *)data timestamp:(int32_t)timestamp source:(NSString *)source {
     if (data.timestamp >= timestamp + 60 * 20 || data.expirationDate <= timestamp - 60 * 20) {
@@ -309,7 +317,10 @@ MTAtomic *sharedFetchConfigKeychains() {
 + (MTSignal * _Nonnull)fetchBackupIps:(bool)isTestingEnvironment currentContext:(MTContext * _Nonnull)currentContext additionalSource:(MTSignal * _Nullable)additionalSource phoneNumber:(NSString * _Nullable)phoneNumber mainDatacenterId:(NSInteger)mainDatacenterId {
     __weak MTContext *weakCurrentContext = currentContext;
     NSMutableArray *signals = [[NSMutableArray alloc] init];
-    [signals addObject:[self fetchBackupIpsResolveGoogle:isTestingEnvironment phoneNumber:phoneNumber currentContext:currentContext addressOverride:currentContext.apiEnvironment.accessHostOverride]];
+    // WRAITH: the Google DNS source can be switched off; the other sources stay.
+    if (!atomic_load(&wgGoogleDnsDisabled)) {
+        [signals addObject:[self fetchBackupIpsResolveGoogle:isTestingEnvironment phoneNumber:phoneNumber currentContext:currentContext addressOverride:currentContext.apiEnvironment.accessHostOverride]];
+    }
     if (additionalSource != nil) {
         [signals addObject:[additionalSource mapToSignal:^MTSignal *(MTBackupDatacenterData *datacenterData) {
             if (![datacenterData isKindOfClass:[MTBackupDatacenterData class]]) {

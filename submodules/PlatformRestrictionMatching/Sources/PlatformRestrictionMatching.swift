@@ -7,6 +7,8 @@ public extension EngineRawMessage {
     }
     
     func restrictionReason(platform: String, contentSettings: ContentSettings) -> String? {
+        // WRAITH: features may ignore message restrictions (WGRestrictionHooks.messageRestriction)
+        if !WGRestrictionHooks.messageRestrictionApplies(self) { return nil }
         if let attribute = self.restrictedContentAttribute {
             if let value = attribute.platformText(platform: platform, contentSettings: contentSettings) {
                 return value
@@ -18,13 +20,15 @@ public extension EngineRawMessage {
 
 public extension RestrictedContentMessageAttribute {
     func platformText(platform: String, contentSettings: ContentSettings) -> String? {
+        // WRAITH: features may ignore message restrictions for every reader of the text — bubble, copy, previews (WGRestrictionHooks.messageRestriction)
+        if !WGRestrictionHooks.messageRestrictionApplies(nil) { return nil }
         for rule in self.rules {
             if rule.reason == "sensitive" {
                 continue
             }
             if rule.appliesTo(platform: platform, contentSettings: contentSettings) {
                 if !contentSettings.ignoreContentRestrictionReasons.contains(rule.reason) {
-                    return rule.text
+                    return wgExtrasRestrictionText(rule.text, reason: rule.reason, platform: rule.platform) // WRAITH: «Код ограничения» (WGExtrasCoreHooks.restrictionText)
                 }
             }
         }

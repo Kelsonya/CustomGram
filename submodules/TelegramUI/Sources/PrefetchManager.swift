@@ -10,6 +10,7 @@ import UniversalMediaPlayer
 import ChatMessageInteractiveMediaNode
 import ChatMessageAnimatedStickerItemNode
 import TelegramUniversalVideoContent
+import WGFeaturesShared // WRAITH: Wraithgram message settings (W2-3)
 
 private final class PrefetchMediaContext {
     let fetchDisposable = MetaDisposable()
@@ -245,6 +246,8 @@ private final class PrefetchManagerInnerImpl {
     }
     
     fileprivate func prepareNextGreetingSticker() {
+        // WRAITH: nothing is preloaded while greeting stickers are hidden (WGMessagesPolicy.hidesGreetingSticker)
+        if WGMessagesPolicy.hidesGreetingSticker { self.preloadedGreetingStickerPromise.set(.single(nil)); return }
         let account = self.account
         let engine = self.engine
         self.preloadedGreetingStickerPromise.set(.single(nil)

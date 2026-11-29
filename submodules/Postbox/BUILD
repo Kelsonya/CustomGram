@@ -47,6 +47,8 @@ package_group(
         "//submodules/TelegramUI/Components/TelegramAccountAuxiliaryMethods",
         "//submodules/TelegramUniversalVideoContent",
         "//submodules/TemporaryCachedPeerDataManager",
+        # WRAITH: Wraithgram's own modules still read Postbox directly
+        "//Wraithgram/...",
     ],
 )
 

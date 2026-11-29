@@ -21,6 +21,7 @@ import ConvertOpusToAAC
 import CoreServices
 import ImageIO
 import UniformTypeIdentifiers
+import WGFeaturesShared // WRAITH: Swiftgram-parity settings read by the extension (W5-SG)
 
 
 private func jerkgramResolvedApplicationGroupIdentifier(
@@ -901,13 +902,37 @@ private struct NotificationContent: CustomStringConvertible {
 
                 do {
                     content = try content.updating(from: displayedIntent) as! UNMutableNotificationContent
+                    Logger.shared.log("NotificationService", "Communication intent applied") // WRAITH: diagnosing missing sender avatars
                 } catch let e {
-                    print("Exception: \(e)")
+                    // WRAITH: logged, not printed: a throw here (e.g. the communication-notifications entitlement missing after re-signing) delivers the push without the sender's avatar
+                    Logger.shared.log("NotificationService", "Communication intent rejected, no sender avatar: \(e)")
                 }
+            } else {
+                Logger.shared.log("NotificationService", "No communication intent: locked \(self.isLockedMessage != nil), sender \(self.sender != nil), names \(names.donatedSenderName != nil)/\(names.displayedSenderName != nil)") // WRAITH: diagnosing missing sender avatars
             }
         }
 
         return content
+    }
+}
+
+// WRAITH: the content point decides before generate(): it writes the text into attributedBody (custom emoji) and donates a Siri intent with it (WGNotificationServiceHooks.content)
+private extension NotificationContent {
+    func wgGenerate() -> UNNotificationContent {
+        switch wgNotificationPreparation(title: self.title, subtitle: self.subtitle, body: self.body, userInfo: self.userInfo) {
+        case .unchanged:
+            return self.generate()
+        case .hidden:
+            return UNNotificationContent()
+        case let .hiddenBody(text):
+            var content = self
+            content.body = text
+            content.customEmoji = []
+            content.resolvedEmojiFiles = [:]
+            content.attachments = []
+            content.isLockedMessage = text
+            return content.generate()
+        }
     }
 }
 
@@ -972,7 +997,7 @@ private final class NotificationServiceHandler {
         let apiHash: String = buildConfig.apiHash
         let languagesCategory = "ios"
 
-        let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: "group.\(baseAppBundleId)")
+        let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: BuildConfig.appGroupName(baseAppBundleId: baseAppBundleId)) // WRAITH: app group of a re-signed app (BuildConfig.h)
 BuildConfig.jerkgramRecordExtensionDiagnostic(
     process: "notificationService",
     stage: "profile",
@@ -982,7 +1007,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
 )
 
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .appExtension))
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let maybeAppGroupUrl = BuildConfig.appGroupContainerURL(appGroupName: appGroupName, baseAppBundleId: baseAppBundleId) ?? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) // WRAITH: re-signed clients sharing one group keep their data apart (BuildConfig.h)
 BuildConfig.jerkgramRecordExtensionDiagnostic(
     process: "notificationService",
     stage: "container",
@@ -994,6 +1019,9 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
         guard let appGroupUrl = maybeAppGroupUrl else {
             return nil
         }
+
+        // WRAITH: Wraithgram core and the shared part of the features, before any account opens (FOUNDATION_SPEC §2)
+        wgNotificationServiceDidStart(appGroupPath: appGroupUrl.path)
 
         let rootPath = rootPathForBasePath(appGroupUrl.path)
 
@@ -1018,6 +1046,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
     sharedContainerPath: appGroupUrl.path,
     detail: "account metadata owner initialized"
 )
+        // WRAITH: Wraithgram's own requests follow the user's SOCKS5 proxy (WGNetwork, W1-1 bridge)
+        wgCoreAttachProxySettings(accountManager: self.accountManager)
 
         let deviceSpecificEncryptionParameters = BuildConfig.deviceSpecificEncryptionParameters(rootPath, baseAppBundleId: baseAppBundleId)
 BuildConfig.jerkgramRecordExtensionDiagnostic(
@@ -1151,8 +1181,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
             guard let strongSelf = self, let recordId = recordId else {
                 Logger.shared.log("NotificationService \(episode)", "Couldn't find a matching decryption key")
 
-                let content = NotificationContent(isLockedMessage: nil)
-                updateCurrentContent(content)
+                // WRAITH: a failure, not a drop: no content, so the original push is shown (WGEmptyNotifications)
                 completed()
 
                 return
@@ -1173,8 +1202,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                 guard let stateManager = stateManager else {
                     Logger.shared.log("NotificationService \(episode)", "Didn't receive stateManager")
 
-                    let content = NotificationContent(isLockedMessage: nil)
-                    updateCurrentContent(content)
+                    // WRAITH: a failure, not a drop: no content, so the original push is shown (WGEmptyNotifications)
                     completed()
                     return
                 }
@@ -1190,7 +1218,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                 // extension runs out of time, already names the account. Only when it is named:
                 // every transaction here takes the database write lock the app may hold.
                 let recipientAccountName: Signal<String?, NoError>
-                if notificationsNameRecipientAccount(records: records.records, notificationsFromAllAccounts: inAppNotificationSettings.displayNotificationsFromAllAccounts, isCurrentAccount: isCurrentAccount) {
+                if notificationsNameRecipientAccount(records: records.records, notificationsFromAllAccounts: inAppNotificationSettings.displayNotificationsFromAllAccounts, isCurrentAccount: isCurrentAccount) && !WGExtrasPolicy.hidesRecipientAccountInNotifications { // WRAITH: «Не называть аккаунт в уведомлениях» (WGExtrasPolicy)
                     recipientAccountName = stateManager.postbox.transaction { transaction -> String? in
                         return notificationRecipientAccountName(accountPeer: transaction.getPeer(accountPeerId).flatMap(EnginePeer.init))
                     }
@@ -1204,8 +1232,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                     recipientAccountName
                 ) |> deliverOn(strongSelf.queue)).start(next: { notificationsKey, notificationSoundList, recipientAccountName in
                     guard let strongSelf = self else {
-                        let content = NotificationContent(isLockedMessage: nil)
-                        updateCurrentContent(content)
+                        // WRAITH: a failure, not a drop: no content, so the original push is shown (WGEmptyNotifications)
                         completed()
 
                         return
@@ -1213,8 +1240,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                     guard let notificationsKey = notificationsKey else {
                         Logger.shared.log("NotificationService \(episode)", "Didn't receive decryption key")
 
-                        let content = NotificationContent(isLockedMessage: nil)
-                        updateCurrentContent(content)
+                        // WRAITH: a failure, not a drop: no content, so the original push is shown (WGEmptyNotifications)
                         completed()
 
                         return
@@ -1222,8 +1248,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                     guard let decryptedPayload = decryptedNotificationPayload(key: notificationsKey, data: payloadData) else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't decrypt payload")
 
-                        let content = NotificationContent(isLockedMessage: nil)
-                        updateCurrentContent(content)
+                        // WRAITH: a failure, not a drop: no content, so the original push is shown (WGEmptyNotifications)
                         completed()
 
                         return
@@ -1231,8 +1256,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                     guard let payloadJson = try? JSONSerialization.jsonObject(with: decryptedPayload, options: []) as? [String: Any] else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't process payload as JSON")
 
-                        let content = NotificationContent(isLockedMessage: nil)
-                        updateCurrentContent(content)
+                        // WRAITH: a failure, not a drop: no content, so the original push is shown (WGEmptyNotifications)
                         completed()
 
                         return
@@ -1444,6 +1468,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                         if let aps = payloadJson["aps"] as? [String: Any], var peerId = peerId {
                             var content: NotificationContent = NotificationContent(isLockedMessage: isLockedMessage)
                             content.recipientAccountName = recipientAccountName
+                            wgMarkNotificationContent(&content.userInfo, payload: payloadJson) // WRAITH: pinned / mention flags for WGNotificationServiceHooks.content
                             if let alert = aps["alert"] as? [String: Any] {
                                 if let topicTitleValue = payloadJson["topic_title"] as? String {
                                     topicTitle = topicTitleValue
@@ -1765,6 +1790,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
 
                                 let pollCompletion: (NotificationContent, Media?) -> Void = { content, customMedia in
                                     var content = content
+                                    wgMarkNotificationContent(&content.userInfo, media: customMedia) // WRAITH: a «pinned» service message (WGNotificationServiceHooks.content)
 
                                     queue.async {
                                         guard let strongSelf = self, let stateManager = strongSelf.stateManager else {
@@ -2715,15 +2741,17 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                         case let .deleteMessage(ids):
                             Logger.shared.log("NotificationService \(episode)", "Will delete messages \(ids)")
                             let mediaBox = stateManager.postbox.mediaBox
+                            let wgDeletedIds = Atomic<[MessageId]>(value: ids) // WRAITH: a kept message keeps its banner (WGUpdateHooks.messagesWillBeDeleted)
                             let _ = (stateManager.postbox.transaction { transaction -> Void in
-                                _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, deleteMedia: true)
+                                // WRAITH: features may keep deleted messages; the extension hands them to the app (WGUpdateHooks.messagesWillBeDeleted)
+                                _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: wgDeletedIds.modify { _ in WGUpdateHooks.messageIdsToDelete(ids, source: .remoteUpdate, transaction: transaction, accountPeerId: stateManager.accountPeerId) }, deleteMedia: true)
                             }
                             |> deliverOn(strongSelf.queue)).start(completed: {
                                 UNUserNotificationCenter.current().getDeliveredNotifications(completionHandler: { notifications in
                                     var removeIdentifiers: [String] = []
                                     for notification in notifications {
                                         if let peerIdString = notification.request.content.userInfo["peerId"] as? String, let peerIdValue = Int64(peerIdString), let messageIdString = notification.request.content.userInfo["msg_id"] as? String, let messageIdValue = Int32(messageIdString) {
-                                            for id in ids {
+                                            for id in wgDeletedIds.with({ $0 }) { // WRAITH: only really deleted messages lose their banner
                                                 if PeerId(peerIdValue) == id.peerId && messageIdValue == id.id {
                                                     removeIdentifiers.append(notification.request.identifier)
                                                 }
@@ -2928,6 +2956,7 @@ final class NotificationService: UNNotificationServiceExtension {
     private let content = Atomic<NotificationContent?>(value: nil)
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var episode: String?
+    private var wgRequestIdentifier = "" // WRAITH: the push whose empty placeholder is removed once delivered (WGEmptyNotifications)
     
     override init() {
         super.init()
@@ -2945,6 +2974,7 @@ final class NotificationService: UNNotificationServiceExtension {
         
         self.initialContent = request.content
         self.contentHandler = contentHandler
+        self.wgRequestIdentifier = request.identifier // WRAITH: see wgRequestIdentifier
 
         self.impl = nil
 
@@ -2977,10 +3007,11 @@ final class NotificationService: UNNotificationServiceExtension {
                         
                         strongSelf.contentHandler = nil
                         
+                        // WRAITH: features may rewrite the delivered content (WGNotificationServiceHooks.content); an empty one goes as a placeholder that is removed (WGEmptyNotifications)
                         if let content = content.with({ $0 }) {
-                            contentHandler(content.generate())
+                            wgDeliverNotificationContent(wgNotificationContent(content.wgGenerate()), requestIdentifier: request.identifier, to: contentHandler) // WRAITH: see above; the decision is taken before generate() too
                         } else if let initialContent = strongSelf.initialContent {
-                            contentHandler(initialContent)
+                            wgDeliverNotificationContent(wgNotificationContent(initialContent), requestIdentifier: request.identifier, to: contentHandler) // WRAITH: see above
                         }
                     } else {
                         Logger.shared.log("NotificationService \(episode)", "Attempted to repeatedly complete handling notification")
@@ -3004,10 +3035,11 @@ final class NotificationService: UNNotificationServiceExtension {
             
             Logger.shared.log("NotificationService \(self.episode ?? "???")", "Completing due to serviceExtensionTimeWillExpire")
             
+            // WRAITH: features may rewrite the delivered content (WGNotificationServiceHooks.content); an empty one goes as a placeholder that is removed (WGEmptyNotifications)
             if let content = self.content.with({ $0 }) {
-                contentHandler(content.generate())
+                wgDeliverNotificationContent(wgNotificationContent(content.wgGenerate()), requestIdentifier: self.wgRequestIdentifier, to: contentHandler) // WRAITH: see above; the decision is taken before generate() too
             } else if let initialContent = self.initialContent {
-                contentHandler(initialContent)
+                wgDeliverNotificationContent(wgNotificationContent(initialContent), requestIdentifier: self.wgRequestIdentifier, to: contentHandler) // WRAITH: see above
             }
         }
     }

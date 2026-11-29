@@ -63,6 +63,9 @@ swift_library(
         "//submodules/TelegramUI/Components/ChatMediaSend",
         "//submodules/TelegramUI/Components/MediaGrid",
         "//submodules/TelegramUI/Components/MediaGridPhotoLibrary",
+        # WRAITH: SG-F5 and «Send as a round video» settings.
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/Features/CameraMasks:WGCameraPipeline",
     ],
     visibility = [
         "//visibility:public",

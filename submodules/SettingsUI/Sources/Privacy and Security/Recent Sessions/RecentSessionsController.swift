@@ -16,6 +16,7 @@ import AlertComponent
 import AlertCheckComponent
 import AppBundle
 import ContextUI
+import WGFeaturesShared // WRAITH: Swiftgram-parity settings (W5-SG)
 
 private final class RecentSessionsControllerArguments {
     let context: AccountContext
@@ -951,6 +952,7 @@ public func recentSessionsController(context: AccountContext, activeSessionsCont
     
     let enableQRLogin = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.appConfiguration))
     |> map { view -> Bool in
+        if WGExtrasPolicy.alwaysShowsQRLogin { return true } // WRAITH: «Вход по QR всегда» (WGExtrasPolicy)
         guard let appConfiguration = view?.get(AppConfiguration.self) else {
             return false
         }

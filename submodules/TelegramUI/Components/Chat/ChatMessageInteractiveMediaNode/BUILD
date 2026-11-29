@@ -11,6 +11,8 @@ swift_library(
     ],
     deps = [
         "//submodules/ShimmerEffect",
+        # WRAITH: Wraithgram (W2-3)
+        "//Wraithgram/WGHooks:WGHooks",
         "//submodules/AsyncDisplayKit",
         "//submodules/SSignalKit/SwiftSignalKit",
         "//submodules/Display",

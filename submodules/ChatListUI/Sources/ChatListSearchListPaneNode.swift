@@ -39,6 +39,8 @@ import ButtonComponent
 import BundleIconComponent
 import AnimatedTextComponent
 import TextFormat
+import ChatListTitleView // WRAITH: search by numeric id (WGChatListSearchHooks)
+import WGHooks // WRAITH: sponsored peers in the search (WGChatScreenHooks.showsAdMessages)
 
 private func isIncludedCommunityContainer(_ peer: EnginePeer?, filter: ChatListNodePeersFilter) -> Bool {
     if filter.contains(.includeCommunities), case .community = peer {
@@ -2182,6 +2184,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                 continue
                             }
                         }
+                        if wgChatListHidesSearchMessage(message, context: context) { continue } // WRAITH: files of locked chats stay out of the Downloads tab too (WGChatListHooks.hidesSearchMessages)
 
                         var peer = EngineRenderedPeer(message: message)
                         if let group = item.message.peers[message.id.peerId] as? TelegramGroup, let migrationReference = group.migrationReference {
@@ -2215,6 +2218,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                 continue
                             }
                         }
+                        if wgChatListHidesSearchMessage(message, context: context) { continue } // WRAITH: files of locked chats stay out of the Downloads tab too (WGChatListHooks.hidesSearchMessages)
 
                         var peer = EngineRenderedPeer(message: message)
                         if let group = item.message.peers[message.id.peerId] as? TelegramGroup, let migrationReference = group.migrationReference {
@@ -2411,7 +2415,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     }
 
                     foundLocalPeers = combineLatest(
-                        updatedLocalPeers,
+                        wgChatListSearchLocalPeers(updatedLocalPeers, query: query, context: context), // WRAITH: search by numeric id (WGChatListSearchHooks)
                         fixedOrRemovedRecentlySearchedPeers
                     )
                     |> mapToSignal { local, allRecentlySearched -> Signal<([EnginePeer.Id: Optional<EnginePeer.NotificationSettings>], [EnginePeer.Id: TelegramEngine.EngineData.Item.Messages.PeerUnreadState.Result], [EngineRenderedPeer], Set<EnginePeer.Id>, EngineGlobalNotificationSettings), NoError> in
@@ -2708,7 +2712,8 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                         |> then(
                             globalPeerSearchContext.searchRemotePeers(engine: context.engine, query: query)
                             |> mapToSignal { result in
-                                return context.engine.peers.searchAdPeers(query: query)
+                                // WRAITH: no sponsored peers in the search when ads are turned off (WGChatScreenHooks.showsAdMessages)
+                                return (WGChatScreenHooks.showsAdMessages(context: context, peerId: context.account.peerId) ? context.engine.peers.searchAdPeers(query: query) : Signal<[AdPeer], NoError>.single([]))
                                 |> map { adPeers in
                                     return (result.0, result.1, adPeers, false)
                                 }
@@ -3445,6 +3450,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                     continue
                                 }
                                 existingMessageIds.insert(message.id)
+                                if wgChatListHidesSearchMessage(message, context: context) { continue } // WRAITH: messages of locked chats stay out of the search (WGChatListHooks.hidesSearchMessages)
 
                                 if searchState.deletedMessageIds.contains(message.id) {
                                     continue

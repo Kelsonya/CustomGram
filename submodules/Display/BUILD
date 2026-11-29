@@ -9,7 +9,10 @@ swift_library(
     module_name = "Display",
     srcs = glob([
         "Source/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: font substitution point (WGFontHooks)
+        "//Wraithgram/WGHooks:DisplayHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -20,6 +23,8 @@ swift_library(
     	"//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/Markdown:Markdown",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
+        # WRAITH: hook points
+        "//Wraithgram/WGCore:WGCore",
     ],
     visibility = [
         "//visibility:public",

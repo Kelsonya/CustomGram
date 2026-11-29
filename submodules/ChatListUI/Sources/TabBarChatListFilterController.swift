@@ -17,7 +17,7 @@ public func chatListFilterItems(context: AccountContext, filters: Signal<[ChatLi
     //
     // The folder users' secret chats are observed (`associatedPeerIds`), so one created later is picked up in
     // the transaction that stores it. A secret chat a folder names keeps the user it was created with.
-    return (filters ?? context.engine.peers.updatedChatListFilters())
+    return wgChatListFolders(filters ?? context.engine.peers.updatedChatListFilters(), context: context) // WRAITH: features may hide folders, e.g. a locked secret folder (WGChatListHooks.folders)
     |> distinctUntilChanged
     |> mapToSignal { filters -> Signal<([ChatListFilter], ChatListFilterBadgeSecretChats), NoError> in
         var folderUserIds = Set<EnginePeer.Id>()

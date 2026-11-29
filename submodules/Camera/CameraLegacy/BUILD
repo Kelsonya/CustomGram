@@ -22,6 +22,8 @@ swift_library(
         "//submodules/LottieBinding:LottieBinding",
         "//submodules/AppBundle",
         "//submodules/GZip",
+        # WRAITH: Wraithgram round video settings and frame processor
+        "//Wraithgram/Features/CameraMasks:WGCameraPipeline",
     ],
     visibility = [
         "//visibility:public",

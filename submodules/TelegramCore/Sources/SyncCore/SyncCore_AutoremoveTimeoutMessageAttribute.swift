@@ -115,7 +115,19 @@ public extension Message {
         return nil
     }
     
+    // WRAITH: what the screens see. Self-destructing media that a feature shows as ordinary media
+    // (WGRestrictionHooks.secretMediaDisplay) has no timeout here; TelegramCore's own read/consume
+    // logic uses `wgRawMinAutoremoveOrClearTimeout`.
     var minAutoremoveOrClearTimeout: Int32? {
+        let timeout = self.wgRawMinAutoremoveOrClearTimeout
+        if timeout != nil && wgShowsSecretMediaAsRegular(self) {
+            return nil
+        }
+        return timeout
+    }
+
+    // WRAITH: the message's own timeout (upstream `minAutoremoveOrClearTimeout`)
+    var wgRawMinAutoremoveOrClearTimeout: Int32? {
         var timeout: Int32?
         for attribute in self.attributes {
             if let attribute = attribute as? AutoremoveTimeoutMessageAttribute {
@@ -141,8 +153,17 @@ public extension Message {
         return timeout
     }
     
+    // WRAITH: what the screens see (blur, secret viewer, menus); see `minAutoremoveOrClearTimeout`
     var containsSecretMedia: Bool {
-        guard let timeout = self.minAutoremoveOrClearTimeout else {
+        let isSecretMedia = self.wgRawContainsSecretMedia
+        return isSecretMedia && !wgShowsSecretMediaAsRegular(self, isSecretMedia: isSecretMedia)
+    }
+
+    // WRAITH: the message's own answer (upstream `containsSecretMedia`): view once or a timer of a
+    // minute or less on a photo, video or voice. TelegramCore's read/consume logic and features
+    // that keep such media use this one.
+    var wgRawContainsSecretMedia: Bool {
+        guard let timeout = self.wgRawMinAutoremoveOrClearTimeout else {
             return false
         }
         if timeout > 1 * 60 && timeout != viewOnceTimeout {

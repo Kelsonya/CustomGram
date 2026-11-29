@@ -33,6 +33,7 @@ import AttachmentUI
 import MinimizedContainer
 import BrowserUI
 import NewsFeedSupport
+import WGFeaturesShared // WRAITH: Swiftgram-parity settings (W5-SG)
 
 final class UnauthorizedApplicationContext {
     let sharedContext: SharedAccountContextImpl
@@ -376,7 +377,10 @@ final class AuthorizedApplicationContext {
                             guard !locked else {
                                 return
                             }
-                            let isMuted = firstMessage.attributes.contains(where: { attribute in
+                            // WRAITH: «Закреплённые» / «Упоминания» modes apply to the in-app banner too (WGNotificationFilter)
+                            let wgMode = WGNotificationFilter.inAppDecision(message: firstMessage, accountId: strongSelf.context.account.id)
+                            if wgMode == .disabled { return }
+                            let isMuted = wgMode == .silent || firstMessage.attributes.contains(where: { attribute in // WRAITH: + silent mode
                                 if let attribute = attribute as? NotificationInfoMessageAttribute {
                                     return attribute.flags.contains(.muted)
                                 } else {
@@ -420,6 +424,7 @@ final class AuthorizedApplicationContext {
                                 }
                             }
                             
+                            if WGContentPrivacyHooks.hidesContent(accountId: strongSelf.context.account.id, peerId: firstMessage.id.peerId) { return } // WRAITH: no banner with the text of a protected chat (WGContentPrivacyHooks.hidesContent)
                             if inAppNotificationSettings.displayPreviews {
                                 let presentationData = strongSelf.context.sharedContext.currentPresentationData.with { $0 }
                                 strongSelf.notificationController.enqueue(ChatMessageNotificationItem(context: strongSelf.context, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat, nameDisplayOrder: presentationData.nameDisplayOrder, messages: messages, threadData: threadData, tapAction: {
@@ -599,6 +604,8 @@ final class AuthorizedApplicationContext {
             }
         }))
         
+        // WRAITH: ask for contacts / notifications once in an install that reused another app's session (WGPermissionNotices)
+        WGPermissionNotices.resetForThisInstallIfNeeded(accountManager: context.sharedContext.accountManager)
         if #available(iOS 10.0, *) {
             let permissionsPosition = ValuePromise(0, ignoreRepeated: true)
             self.permissionsDisposable.set((combineLatest(queue: .mainQueue(), requiredPermissions(context: context), permissionUISplitTest(postbox: context.account.postbox), permissionsPosition.get(), context.sharedContext.accountManager.noticeEntry(key: ApplicationSpecificNotice.permissionWarningKey(permission: .contacts)!), context.sharedContext.accountManager.noticeEntry(key: ApplicationSpecificNotice.permissionWarningKey(permission: .notifications)!), context.sharedContext.accountManager.noticeEntry(key: ApplicationSpecificNotice.permissionWarningKey(permission: .cellularData)!))
@@ -765,7 +772,7 @@ final class AuthorizedApplicationContext {
                     } else {
                         actions = [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]
                     }
-                    let controller = textAlertController(context: strongSelf.context, title: nil, text: text, actions: actions)
+                    let controller = textAlertController(context: strongSelf.context, title: nil, text: WGExtrasPolicy.loggedOutAlertText(text, isDropAuth: isDropAuth), actions: actions) // WRAITH: «Причина выхода» (WGExtrasPolicy)
                     (strongSelf.rootController.viewControllers.last as? ViewController)?.present(controller, in: .window(.root))
                 }
             }
@@ -789,9 +796,21 @@ final class AuthorizedApplicationContext {
             }
         }
         self.context.account.importableContacts.set(optionalImportableContacts)
-        self.context.sharedContext.deviceContactPhoneNumbers.set(optionalImportableContacts
-        |> map { contacts in
-            return Set(contacts.keys.map { cleanPhoneNumber($0.rawValue) })
+        // WRAITH: `importable()` stays silent while contacts access is not determined, and every chat's history
+        // waits for these numbers, so no chat would open. Telegram asks for access during sign-in; an install
+        // that reuses an existing session (a re-signed build sharing the app group) never did. Empty until then.
+        let deviceContactsAccessNotDetermined = DeviceAccess.authorizationStatus(subject: .contacts)
+        |> map { $0 == .notDetermined }
+        |> distinctUntilChanged
+        self.context.sharedContext.deviceContactPhoneNumbers.set(deviceContactsAccessNotDetermined
+        |> mapToSignal { notDetermined -> Signal<Set<String>, NoError> in
+            if notDetermined {
+                return .single(Set())
+            }
+            return optionalImportableContacts
+            |> map { contacts in
+                return Set(contacts.keys.map { cleanPhoneNumber($0.rawValue) })
+            }
         })
         
         let previousTheme = Atomic<PresentationTheme?>(value: nil)

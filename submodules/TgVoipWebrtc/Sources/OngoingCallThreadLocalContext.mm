@@ -152,6 +152,23 @@ public:
 
     virtual ~WrappedAudioDeviceModuleIOS() {
         ActualStop();
+        WGCallAudioCoreRelease(_ggAudioCore); // WRAITH: see wgSetAudioCore
+    }
+
+    // WRAITH: Wraithgram call audio effects (silent mute, soundboard, voice effect, recording tap), set
+    // once on the worker thread before the device starts; every block below passes through it.
+    void wgSetAudioCore(WGCallAudioCore *core) {
+        WGCallAudioCoreRetain(core);
+        WGCallAudioCoreRelease(_ggAudioCore);
+        _ggAudioCore = core;
+    }
+
+    // WRAITH: see wgSetAudioCore; returns the block to hand to the transports
+    const void *wgProcessCapture(const void *samples, size_t frames, size_t bytesPerFrame, size_t channels, uint32_t sampleRate) {
+        if (_ggAudioCore == nullptr || bytesPerFrame != channels * sizeof(int16_t)) {
+            return samples;
+        }
+        return WGCallAudioCoreProcessCapture(_ggAudioCore, (const int16_t *)samples, frames, channels, sampleRate);
     }
 
     virtual int32_t ActiveAudioLayer(AudioLayer *audioLayer) const override {
@@ -495,6 +512,7 @@ public:
         uint32_t& newMicLevel
     ) override {
         _mutex.Lock();
+        audioSamples = wgProcessCapture(audioSamples, nSamples, nBytesPerSample, nChannels, samplesPerSec); // WRAITH: call audio effects
         if (!_audioTransports.empty()) {
             for (size_t i = 0; i < _audioTransports.size(); i++) {
                 _audioTransports[i].first->RecordedDataIsAvailable(
@@ -529,6 +547,7 @@ public:
         absl::optional<int64_t> estimatedCaptureTimeNS
     ) override {
         _mutex.Lock();
+        audioSamples = wgProcessCapture(audioSamples, nSamples, nBytesPerSample, nChannels, samplesPerSec); // WRAITH: call audio effects
         if (!_audioTransports.empty()) {
             for (size_t i = 0; i < _audioTransports.size(); i++) {
                 _audioTransports[i].first->RecordedDataIsAvailable(
@@ -623,6 +642,10 @@ public:
             }
         } else {
             nSamplesOut = 0;
+        }
+        // WRAITH: what is played goes to the call recording tap (WGCallAudio)
+        if (_ggAudioCore != nullptr && nSamplesOut != 0 && nBytesPerSample == nChannels * sizeof(int16_t)) {
+            WGCallAudioCoreTapPlayout(_ggAudioCore, (const int16_t *)audioSamples, nSamplesOut, nChannels, samplesPerSec);
         }
         
         _mutex.Unlock();
@@ -763,6 +786,7 @@ private:
     std::vector<std::pair<webrtc::AudioTransport *, bool>> _audioTransports;
     webrtc::Mutex _mutex;
     std::vector<int16_t> _mixAudioSamples;
+    WGCallAudioCore *_ggAudioCore = nullptr; // WRAITH: see wgSetAudioCore
 };
 
 class WrappedChildAudioDeviceModule : public tgcalls::DefaultWrappedAudioDeviceModule {
@@ -846,6 +870,11 @@ public:
         return rtc::make_ref_counted<WrappedChildAudioDeviceModule>(_audioDeviceModule, isActive);
     }
     
+    // WRAITH: Wraithgram call audio effects of the owning SharedCallAudioDevice
+    void wgSetAudioCore(WGCallAudioCore *core) {
+        _audioDeviceModule->wgSetAudioCore(core);
+    }
+    
     virtual void start() override {
         RTC_DCHECK(tgcalls::StaticThreads::getThreads()->getWorkerThread()->IsCurrent());
         if (_legacyBehavior) {
@@ -917,6 +946,7 @@ static std::atomic<bool> sharedCallAudioDeviceLegacyBehavior{false};
 
 @implementation SharedCallAudioDevice {
     std::shared_ptr<tgcalls::ThreadLocalObject<tgcalls::SharedAudioDeviceModule>> _audioDeviceModule;
+    WGCallAudioEffects *_ggAudioEffects; // WRAITH: call audio effects of this device
     bool _legacyBehavior;
     bool _didReceiveAudioSessionState;
     bool _isAudioSessionActive;
@@ -948,11 +978,21 @@ static std::atomic<bool> sharedCallAudioDeviceLegacyBehavior{false};
                 handler(started, failure.empty() ? nil : [NSString stringWithUTF8String:failure.c_str()], failedAttempts);
             }
         };
-        _audioDeviceModule.reset(new tgcalls::ThreadLocalObject<tgcalls::SharedAudioDeviceModule>(tgcalls::StaticThreads::getThreads()->getWorkerThread(), [disableRecording, enableSystemMute, legacyBehavior, onStartResult]() mutable {
-            return std::static_pointer_cast<tgcalls::SharedAudioDeviceModule>(std::make_shared<SharedAudioDeviceModuleImpl>(disableRecording, enableSystemMute, legacyBehavior, onStartResult));
+        // WRAITH: the device's call audio effects (WGCallAudio)
+        _ggAudioEffects = [[WGCallAudioEffects alloc] init];
+        WGCallAudioEffects *wgAudioEffects = _ggAudioEffects;
+        _audioDeviceModule.reset(new tgcalls::ThreadLocalObject<tgcalls::SharedAudioDeviceModule>(tgcalls::StaticThreads::getThreads()->getWorkerThread(), [disableRecording, enableSystemMute, legacyBehavior, onStartResult, wgAudioEffects]() mutable {
+            auto impl = std::make_shared<SharedAudioDeviceModuleImpl>(disableRecording, enableSystemMute, legacyBehavior, onStartResult);
+            impl->wgSetAudioCore(wgAudioEffects.core); // WRAITH: see above
+            return std::static_pointer_cast<tgcalls::SharedAudioDeviceModule>(impl);
         }));
     }
     return self;
+}
+
+// WRAITH: see _ggAudioEffects
+- (WGCallAudioEffects * _Nonnull)wgAudioEffects {
+    return _ggAudioEffects;
 }
 
 - (void)dealloc {

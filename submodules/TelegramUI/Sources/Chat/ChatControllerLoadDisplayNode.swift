@@ -78,6 +78,7 @@ import PremiumUI
 import ImageTransparency
 import StickerPackPreviewUI
 import TextNodeWithEntities
+import WGHooks // WRAITH: chat screen points
 import EntityKeyboard
 import ChatTitleView
 import EmojiStatusComponent
@@ -1601,6 +1602,8 @@ extension ChatControllerImpl {
                 completion(.immediate, {})
                 return
             }
+            // WRAITH: features may adjust the reply, e.g. quote the text (WGChatScreenHooks.replySubject)
+            let innerSubject = WGChatScreenHooks.transformReply(innerSubject, messageId: messageId, context: strongSelf.context, chatLocation: strongSelf.chatLocation)
             
             if let messageId = messageId {
                 let intrinsicCanSendMessagesHere = canSendMessagesToChat(strongSelf.presentationInterfaceState)
@@ -1618,7 +1621,7 @@ extension ChatControllerImpl {
                             strongSelf.updateChatPresentationInterfaceState(animated: true, interactive: true, { $0.updatedInterfaceState({
                                 $0.withUpdatedReplyMessageSubject(ChatInterfaceState.ReplyMessageSubject(
                                     messageId: message.id,
-                                    quote: nil,
+                                    quote: WGChatScreenHooks.defaultReplyQuote(message, messageId: message.id, context: strongSelf.context, chatLocation: strongSelf.chatLocation), // WRAITH: features may start the reply with a quote (WGChatScreenHooks.replyQuote)
                                     innerSubject: innerSubject
                                 ))
                             }).updatedReplyMessage(message).updatedSearch(nil).updatedShowCommands(false) }, completion: { t in
@@ -1642,7 +1645,7 @@ extension ChatControllerImpl {
                 } else {
                     let replySubject = ChatInterfaceState.ReplyMessageSubject(
                         messageId: messageId,
-                        quote: nil,
+                        quote: WGChatScreenHooks.defaultReplyQuote(strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), messageId: messageId, context: strongSelf.context, chatLocation: strongSelf.chatLocation), // WRAITH: see WGChatScreenHooks.replyQuote
                         innerSubject: innerSubject
                     )
                     

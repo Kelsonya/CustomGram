@@ -5,6 +5,8 @@ import CoreMedia
 import CoreVideo
 import VideoToolbox
 import Camera
+// WRAITH: round video bitrate / codec / watermark from the Wraithgram settings
+import WGCameraPipeline
 import DeviceModel
 
 // Mutated only on the media queue. Each recording owns its statistics even when
@@ -219,6 +221,9 @@ final class VideoRecorder {
     private let transitionImageUpdated: (UIImage?) -> Void
     private let runtimeFailure: (CameraRecordingError) -> Void
     private let completion: (Result) -> Void
+    // WRAITH: round video settings of this recording and its prepared watermark
+    private let wgRecording: WGRoundVideoRecordingConfig
+    private let wgWatermark: WGRoundVideoWatermark?
 
     private var state: State = .arming
     private var assetWriter: AVAssetWriter?
@@ -258,6 +263,8 @@ final class VideoRecorder {
         url: URL,
         hasAudio: Bool,
         initialPosition: Camera.Position,
+        wgRecording: WGRoundVideoRecordingConfig = .standard, // WRAITH: round video settings and watermark of this recording
+        wgWatermark: WGRoundVideoWatermark? = nil,
         mode: NeoCameraImpl.RoundVideoMode,
         usesMultiCam: Bool,
         log: ((String) -> Void)?,
@@ -272,6 +279,8 @@ final class VideoRecorder {
         self.url = url
         self.hasAudio = hasAudio
         self.activePosition = initialPosition
+        self.wgRecording = wgRecording // WRAITH: see `wgRecording`
+        self.wgWatermark = wgWatermark
         self.durationUpdated = durationUpdated
         self.transitionImageUpdated = transitionImageUpdated
         self.runtimeFailure = runtimeFailure
@@ -622,17 +631,26 @@ final class VideoRecorder {
         assetWriter.shouldOptimizeForNetworkUse = false
 
         let compressionProperties: [String: Any] = [
-            AVVideoAverageBitRateKey: 1_200_000,
+            AVVideoAverageBitRateKey: self.wgRecording.bitrate(defaultKbps: 1200), // WRAITH: bitrate setting
             AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             AVVideoH264EntropyModeKey: AVVideoH264EntropyModeCABAC
         ]
-        let videoSettings: [String: Any] = [
+        var videoSettings: [String: Any] = [ // WRAITH: `var` — HEVC from the settings may replace it below
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: RoundVideoFrameProcessor.outputWidth,
-            AVVideoHeightKey: RoundVideoFrameProcessor.outputHeight,
+            AVVideoWidthKey: self.processor.outputSide, // WRAITH: round video resolution
+            AVVideoHeightKey: self.processor.outputSide,
             AVVideoCompressionPropertiesKey: compressionProperties,
             AVVideoColorPropertiesKey: RoundVideoFrameProcessor.videoColorProperties(from: firstVideoFrame.source)
         ]
+        // WRAITH: HEVC when chosen and supported; H.264 above stays the fallback
+        if self.wgRecording.useHEVC {
+            var hevcSettings = videoSettings
+            hevcSettings[AVVideoCodecKey] = AVVideoCodecType.hevc
+            hevcSettings[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: self.wgRecording.bitrate(defaultKbps: 1200)]
+            if assetWriter.canApply(outputSettings: hevcSettings, forMediaType: .video) {
+                videoSettings = hevcSettings
+            }
+        }
         guard assetWriter.canApply(outputSettings: videoSettings, forMediaType: .video) else {
             self.fail()
             return
@@ -648,8 +666,8 @@ final class VideoRecorder {
 
         let sourcePixelBufferAttributes: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: RoundVideoFrameProcessor.outputWidth,
-            kCVPixelBufferHeightKey as String: RoundVideoFrameProcessor.outputHeight,
+            kCVPixelBufferWidthKey as String: self.processor.outputSide, // WRAITH: round video resolution
+            kCVPixelBufferHeightKey as String: self.processor.outputSide,
             kCVPixelBufferMetalCompatibilityKey as String: true,
             kCVPixelBufferIOSurfacePropertiesKey as String: [:] as NSDictionary
         ]
@@ -779,6 +797,9 @@ final class VideoRecorder {
             self.statistics.writerBackpressureDrops += 1
             return
         }
+
+        // WRAITH: round video watermark over the finished square (the text is rendered once per recording)
+        self.wgWatermark?.draw(into: processedFrame.pixelBuffer)
 
         guard videoAdaptor.append(processedFrame.pixelBuffer, withPresentationTime: frame.presentationTime) else {
             self.statistics.writerAppendFailures += 1

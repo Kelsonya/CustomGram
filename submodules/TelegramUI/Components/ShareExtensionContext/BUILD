@@ -5,11 +5,20 @@ swift_library(
     module_name = "ShareExtensionContext",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: Wraithgram core and the shared part of the features
+        "//Wraithgram/WGHooks:ShareExtensionHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
+        # WRAITH: Wraithgram core and the shared part of the features
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
+        # WRAITH: outgoing photo size, quality and watermark (WGShareExtensionPhotos.swift)
+        "//submodules/ImageCompression:ImageCompression",
+        "//Wraithgram/Features/CameraMasks:WGCameraPipeline",
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
         "//submodules/TelegramCore",

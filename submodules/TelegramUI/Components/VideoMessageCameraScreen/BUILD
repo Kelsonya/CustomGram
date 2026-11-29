@@ -7,7 +7,10 @@ swift_library(
     module_name = "VideoMessageCameraScreen",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: video part of the Wraithgram round video settings and masks
+        "//Wraithgram/Features/CameraMasks:VideoMessageCameraScreenSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -46,6 +49,9 @@ swift_library(
         "//submodules/TelegramUI/Components/ChatControllerInteraction",
         "//submodules/TelegramUI/Components/LottieComponent",
         "//submodules/TelegramUI/Components/GlassBackgroundComponent",
+        # WRAITH: Wraithgram round video settings and masks
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/Features/CameraMasks:WGCameraPipeline",
     ],
     visibility = [
         "//visibility:public",

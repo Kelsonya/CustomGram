@@ -16,6 +16,8 @@ import PresentationDataUtils
 import UrlWhitelist
 import OpenUserGeneratedUrl
 import DebugCompanionScreen
+import WGFeaturesShared // WRAITH: Swiftgram-parity settings (W5-SG)
+import WGExtrasHooks // WRAITH: Swiftgram-parity points (W5-SG)
 
 public struct ParsedSecureIdUrl {
     public let peerId: EnginePeer.Id
@@ -294,6 +296,8 @@ private func handleInternetUrl(
                     let controller = BrowserScreen(context: context, subject: .webPage(url: parsedUrl.absoluteString))
                     navigationController?.pushViewController(controller)
                 } else {
+                    // WRAITH: «Safari в приложении» from «Больше браузеров» (WGExtrasUIHooks.openInAppBrowser)
+                    if localSettings.defaultWebBrowser == WGExtrasPolicy.inAppSafariBrowserIdentifier, WGExtrasUIHooks.handledInAppBrowser(parsedUrl, context: context, navigationController: navigationController) { return }
                     let openInOptions = availableOpenInOptions(context: context, item: .url(url: originalUrl))
                     var defaultWebBrowser = localSettings.defaultWebBrowser
                     if defaultWebBrowser == nil || defaultWebBrowser == "inApp" || defaultWebBrowser == "inAppSafari" {

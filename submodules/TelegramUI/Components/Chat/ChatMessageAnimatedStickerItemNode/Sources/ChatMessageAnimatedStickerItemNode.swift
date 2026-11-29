@@ -48,6 +48,7 @@ import ChatMessageTransitionNode
 import ChatMessageSuggestedPostInfoNode
 import TelegramStringFormatting
 import StaticGlassBackground
+import WGHooks // WRAITH: message decorations
 
 private let nameFont = Font.medium(14.0)
 private let inlineBotPrefixFont = Font.regular(14.0)
@@ -1072,6 +1073,8 @@ public class ChatMessageAnimatedStickerItemNode: ChatMessageItemView {
                 needsShareButton = false
             }
             
+            // WRAITH: features may resize stickers, dice and big emoji and hide their time (WGMessageLayoutHooks.sticker)
+            let wgSticker = WGMessageLayoutHooks.stickerLayout(message: item.message, context: item.context)
             var isEmoji = false
             if let _ = telegramDice {
                 imageSize = displaySize
@@ -1121,7 +1124,7 @@ public class ChatMessageAnimatedStickerItemNode: ChatMessageItemView {
                 
                 let maximumContentWidth = floor(tmpWidth - layoutConstants.bubble.edgeInset - layoutConstants.bubble.edgeInset - layoutConstants.bubble.contentInsets.left - layoutConstants.bubble.contentInsets.right - avatarInset)
 
-                let font = Font.regular(fontSizeForEmojiString(item.message.text))
+                let font = Font.regular(floor(fontSizeForEmojiString(item.message.text) * wgSticker.scale)) // WRAITH: see wgSticker; emoji drawn as text scale by their font
                 let textColor = item.presentationData.theme.theme.list.itemPrimaryTextColor
                 let attributedText = stringWithAppliedEntities(item.message.text, entities: item.message.textEntitiesAttribute?.entities ?? [], baseColor: textColor, linkColor: textColor, baseFont: font, linkFont: font, boldFont: font, italicFont: font, boldItalicFont: font, fixedFont: font, blockQuoteFont: font, message: item.message, adjustQuoteFontSize: true)
                 textLayoutAndApply = textLayout(TextNodeLayoutArguments(attributedString: attributedText, backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: CGSize(width: maximumContentWidth, height: CGFloat.greatestFiniteMagnitude), alignment: .natural))
@@ -1131,6 +1134,7 @@ public class ChatMessageAnimatedStickerItemNode: ChatMessageItemView {
                 
                 imageInset = 0.0
             }
+            if wgSticker.scale != 1.0 && textLayoutAndApply == nil { imageSize = wgSticker.scaledSize(imageSize, maxWidth: params.width - params.leftInset - params.rightInset - 100.0) } // WRAITH: see wgSticker; bigger stickers stay within the chat's width
                         
             var layoutInsets = UIEdgeInsets(top: mergedTop.merged ? layoutConstants.bubble.mergedSpacing : layoutConstants.bubble.defaultSpacing, left: 0.0, bottom: mergedBottom.merged ? layoutConstants.bubble.mergedSpacing : layoutConstants.bubble.defaultSpacing, right: 0.0)
             if dateHeaderAtBottom.hasDate && dateHeaderAtBottom.hasTopic {
@@ -1291,7 +1295,8 @@ public class ChatMessageAnimatedStickerItemNode: ChatMessageItemView {
             var replyIsLoading = false
             var inlineBotNameString: String?
             for attribute in item.message.attributes {
-                if let attribute = attribute as? InlineBotMessageAttribute {
+                // WRAITH: features may hide "via @bot" (WGMessageDecorationHooks)
+                if let attribute = attribute as? InlineBotMessageAttribute, !WGMessageDecorationHooks.hidesViaBot(item.message, context: item.context) {
                     if let peerId = attribute.peerId, let bot = item.message.peers[peerId] as? TelegramUser {
                         inlineBotNameString = bot.addressName
                     } else {
@@ -1866,6 +1871,7 @@ public class ChatMessageAnimatedStickerItemNode: ChatMessageItemView {
                     let dateAndStatusFrame = CGRect(origin: CGPoint(x: max(displayLeftInset, updatedImageFrame.maxX - dateAndStatusSize.width - 4.0), y: updatedImageFrame.maxY - dateAndStatusSize.height - 4.0 + imageBottomPadding), size: dateAndStatusSize)
                     animation.animator.updateFrame(layer: strongSelf.dateAndStatusNode.layer, frame: dateAndStatusFrame, completion: nil)
                     dateAndStatusApply(animation)
+                    if WGMessageLayoutHooks.adjustsStickers { strongSelf.dateAndStatusNode.isHidden = !wgSticker.showsTime } // WRAITH: see wgSticker
                     if case .customChatContents = item.associatedData.subject {
                         strongSelf.dateAndStatusNode.isHidden = true
                     } else if hidesStatusForBubbleless {

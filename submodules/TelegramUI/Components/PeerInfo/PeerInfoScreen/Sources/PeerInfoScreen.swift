@@ -81,6 +81,8 @@ import ChatTitleView
 import ForumCreateTopicScreen
 import NotificationExceptionsScreen
 import ChatTimerScreen
+import WGHooks // WRAITH: peer info points
+import WGCore // WRAITH: settings revision for the tab avatar (square avatars)
 import NotificationPeerExceptionController
 import StickerPackPreviewUI
 import ChatListHeaderComponent
@@ -2352,7 +2354,8 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 return data?.hasSecretValues ?? false
             }
                         
-            screenData = peerInfoScreenSettingsData(context: context, peerId: peerId, accountsAndPeers: self.accountsAndPeers.get(), activeSessionsContextAndCount: self.activeSessionsContextAndCount.get(), notificationExceptions: self.notificationExceptions.get(), privacySettings: self.privacySettings.get(), archivedStickerPacks: self.archivedPacks.get(), hasPassport: hasPassport, starsContext: starsContext, tonContext: tonContext)
+            // WRAITH: the Settings tab is rebuilt when features change what it shows (WGSettingsTabHooks.invalidate)
+            screenData = wgSettingsTabRefreshing(peerInfoScreenSettingsData(context: context, peerId: peerId, accountsAndPeers: self.accountsAndPeers.get(), activeSessionsContextAndCount: self.activeSessionsContextAndCount.get(), notificationExceptions: self.notificationExceptions.get(), privacySettings: self.privacySettings.get(), archivedStickerPacks: self.archivedPacks.get(), hasPassport: hasPassport, starsContext: starsContext, tonContext: tonContext))
             
             
             self.headerNode.displayCopyContextMenu = { [weak self] node, copyPhone, copyUsername in
@@ -2360,7 +2363,8 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                     return
                 }
                 var actions: [ContextMenuAction] = []
-                if copyPhone, let phone = user.phone, !phone.isEmpty {
+                // WRAITH: copy the number as features show it, a hidden one not at all (WGPeerInfoHooks.displayedPhoneNumber)
+                if copyPhone, let phone = WGPeerInfoHooks.phone(user.phone, peerId: user.id, context: strongSelf.context), !phone.isEmpty {
                     actions.append(ContextMenuAction(content: .text(title: strongSelf.presentationData.strings.Settings_CopyPhoneNumber, accessibilityLabel: strongSelf.presentationData.strings.Settings_CopyPhoneNumber), action: { [weak self] in
                         if let strongSelf = self {
                             UIPasteboard.general.string = formatPhoneNumber(context: strongSelf.context, number: phone)
@@ -3189,7 +3193,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             }
         }
         
-        setLayerDisableScreenshots(self.layer, JerkgramProfileCapturePolicy.isProtected(nativeProtected: peerInfoIsCopyProtected(data: data, sharedMediaFromForumTopic: self.sharedMediaFromForumTopic)))
+        setLayerDisableScreenshots(self.layer, WGChatScreenHooks.captureProtection(JerkgramProfileCapturePolicy.isProtected(nativeProtected: peerInfoIsCopyProtected(data: data, sharedMediaFromForumTopic: self.sharedMediaFromForumTopic)), context: self.context, chatLocation: .peer(id: self.peerId))) // WRAITH: features may change capture protection (WGChatScreenHooks.captureProtection)
     }
     
     func scrollToTop() {
@@ -6430,6 +6434,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             let scrollPanesTiming = self.ghostBaseProfileBackgroundView?.beginPerformanceSpan(.scrollPanes)
             self.paneContainerNode.update(size: self.paneContainerNode.bounds.size, sideInset: paneSideInsets.paneSideInset, topInset: paneContainerTopInset, bottomInset: bottomInset, deviceMetrics: layout.deviceMetrics, visibleHeight: visibleHeight, expansionFraction: self.initialExpandPanes ? 1.0 : effectiveAreaExpansionFraction, presentationData: self.presentationData, data: self.data, areTabsHidden: self.headerNode.customNavigationContentNode != nil, disableTabSwitching: disableTabSwitching, navigationHeight: navigationHeight, transition: transition)
             if let scrollPanesTiming { self.ghostBaseProfileBackgroundView?.endPerformanceSpan(.scrollPanes, scrollPanesTiming) }
+            wgPeerInfoPaneContainerDidLayout(self) // WRAITH: features may cover the shared media, e.g. of a protected chat (WGPeerInfoHooks.paneContainerDidLayout)
           
             // iPhone Duo unfolded portrait: the search field ends left of the status island.
             let navigationButtonsWidth = layout.size.width - layout.safeInsets.left - layout.safeInsets.right - layout.navigationBarTrailingButtonsInset
@@ -6968,6 +6973,14 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         switchToMediaTarget: PeerInfoSwitchToMediaTarget? = nil,
         hidesSavedMessagesChats: Bool = false
     ) {
+        // WRAITH: features may open another peer's profile instead (WGPeerInfoHooks.redirectPeer)
+        let wgSourcePeerId = peerId
+        let peerId = WGPeerInfoHooks.redirect(peerId, context: context)
+        // WRAITH: a substituted profile keeps nothing of the source peer's context: thread, messages, media position, gifts, requests (WGPeerInfoHooks.redirectPeer)
+        let wgRedirected = peerId != wgSourcePeerId
+        let reactionSourceMessageId = wgRedirected ? nil : reactionSourceMessageId, sourceMessageId = wgRedirected ? nil : sourceMessageId, callMessages = wgRedirected ? [] : callMessages, hintGroupInCommon = wgRedirected ? nil : hintGroupInCommon // WRAITH: see wgRedirected
+        let requestsContext = wgRedirected ? nil : requestsContext, profileGiftsContext = wgRedirected ? nil : profileGiftsContext, forumTopicThread = wgRedirected ? nil : forumTopicThread, sharedMediaFromForumTopic = wgRedirected ? nil : sharedMediaFromForumTopic // WRAITH: see wgRedirected
+        let switchToMediaTarget = wgRedirected ? nil : switchToMediaTarget, switchToStoryFolder = wgRedirected ? nil : switchToStoryFolder, switchToGiftsTarget = wgRedirected ? nil : switchToGiftsTarget // WRAITH: see wgRedirected
         self.context = context
         self.hidesSavedMessagesChats = hidesSavedMessagesChats
         self.updatedPresentationData = updatedPresentationData
@@ -7084,20 +7097,32 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
             }
             |> distinctUntilChanged
             
-            let accountTabBarAvatar: Signal<(UIImage, UIImage)?, NoError> = combineLatest(self.accountsAndPeers.get(), context.sharedContext.presentationData)
-            |> map { primaryAndOther, presentationData -> (Account, EnginePeer, PresentationTheme)? in
+            // WRAITH: square avatars redraw the tab avatar on a settings change: + the settings revision and
+            // the avatar corner; the chain is split into typed steps (one expression timed the type checker out)
+            let wgTabAvatarSource: Signal<(Account, EnginePeer, PresentationTheme, CGFloat)?, NoError> = combineLatest(self.accountsAndPeers.get(), context.sharedContext.presentationData, WGSettingsStore.shared.revision) // WRAITH: see above
+            |> map { primaryAndOther, presentationData, _ -> (Account, EnginePeer, PresentationTheme, CGFloat)? in // WRAITH: see above
                 if let primary = primaryAndOther.0, !primaryAndOther.1.isEmpty {
-                    return (primary.0.account, primary.1, presentationData.theme)
+                    let wgCorner: CGFloat = wgAvatarCornerRadius(side: 31.0, isForum: false, upstream: 15.5) // WRAITH: the corner the tab avatar is drawn with
+                    return (primary.0.account, primary.1, presentationData.theme, wgCorner) // WRAITH: see above
                 } else {
                     return nil
                 }
             }
-            |> distinctUntilChanged(isEqual: { $0?.0 === $1?.0 && $0?.1 == $1?.1 && $0?.2 === $1?.2 })
+            let wgTabAvatarDistinct: Signal<(Account, EnginePeer, PresentationTheme, CGFloat)?, NoError> = wgTabAvatarSource |> distinctUntilChanged(isEqual: { (lhs: (Account, EnginePeer, PresentationTheme, CGFloat)?, rhs: (Account, EnginePeer, PresentationTheme, CGFloat)?) -> Bool in // WRAITH: see above
+                guard let lhs, let rhs else { // WRAITH: see above
+                    return (lhs == nil) == (rhs == nil) // WRAITH: see above
+                } // WRAITH: see above
+                if lhs.0 !== rhs.0 || lhs.1 != rhs.1 { // WRAITH: see above
+                    return false // WRAITH: see above
+                } // WRAITH: see above
+                return lhs.2 === rhs.2 && lhs.3 == rhs.3 // WRAITH: see above
+            }) // WRAITH: see above
+            let accountTabBarAvatar: Signal<(UIImage, UIImage)?, NoError> = wgTabAvatarDistinct // WRAITH: see above
             |> mapToSignal { primary -> Signal<(UIImage, UIImage)?, NoError> in
                 if let primary = primary {
                     let size = CGSize(width: 31.0, height: 31.0)
                     let inset: CGFloat = 3.0
-                    if let signal = peerAvatarImage(account: primary.0, peerReference: PeerReference(primary.1), authorOfMessage: nil, representation: primary.1.profileImageRepresentations.first, displayDimensions: size, inset: 3.0, emptyColor: nil, synchronousLoad: false) {
+                    if let signal = peerAvatarImage(account: primary.0, peerReference: PeerReference(primary.1), authorOfMessage: nil, representation: primary.1.profileImageRepresentations.first, displayDimensions: size, clipStyle: wgAvatarClipStyle(.round), inset: 3.0, emptyColor: nil, synchronousLoad: false) { // WRAITH: square avatars (clipStyle)
                         return signal
                         |> map { imageVersions -> (UIImage, UIImage)? in
                             if let image = imageVersions?.0 {
@@ -7113,11 +7138,18 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
                             if displayLetters.count == 2 && displayLetters[0].isSingleEmoji && displayLetters[1].isSingleEmoji {
                                 displayLetters = [displayLetters[0]]
                             }
-                            let image = generateImage(size, rotatedContext: { size, context in
+                            let image = generateImage(size, rotatedContext: { (size: CGSize, context: CGContext) -> Void in // WRAITH: explicit types (the square-avatar clip below made inference time out)
                                 context.clear(CGRect(origin: CGPoint(), size: size))
                                 context.translateBy(x: inset, y: inset)
                                 
-                                drawPeerAvatarLetters(context: context, size: CGSize(width: size.width - inset * 2.0, height: size.height - inset * 2.0), font: avatarFont, letters: displayLetters, peerId: primary.1.id, nameColor: primary.1.nameColor)
+                                let wgLettersSize = CGSize(width: size.width - inset * 2.0, height: size.height - inset * 2.0) // WRAITH: square avatars — the letter avatar in the same shape
+                                let wgLettersClip: CGPath? = wgAvatarClipPath(in: CGRect(origin: CGPoint(), size: wgLettersSize)) // WRAITH: see wgLettersSize
+                                if let wgLettersClip { // WRAITH: see wgLettersSize
+                                    context.addPath(wgLettersClip) // WRAITH: see wgLettersSize
+                                    context.clip() // WRAITH: see wgLettersSize
+                                } // WRAITH: see wgLettersSize
+                                let wgRound: Bool = wgLettersClip == nil // WRAITH: see wgLettersSize
+                                drawPeerAvatarLetters(context: context, size: wgLettersSize, round: wgRound, font: avatarFont, letters: displayLetters, peerId: primary.1.id, nameColor: primary.1.nameColor) // WRAITH: size / round: — see wgLettersSize
                             })?.withRenderingMode(.alwaysOriginal)
                             if let image = image {
                                 subscriber.putNext((image, image))

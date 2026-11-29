@@ -4,6 +4,7 @@ import SwiftSignalKit
 import TelegramCore
 import AccountContext
 import TelegramUIPreferences
+import WGFeaturesShared // WRAITH: chat translation without Premium (WGMessagesPolicy)
 
 public struct ChatTranslationState: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
@@ -317,6 +318,8 @@ public func translateMessageIds(context: AccountContext, messageIds: [EngineMess
         default:
             break
         }
+        // WRAITH: without Premium Telegram's server gets the messages as texts (WGMessagesPolicy.translateChatWithoutPremium)
+        if !enableLocalIfPossible, let signal = WGMessagesPolicy.translateChatWithoutPremium(account: context.account, isPremium: context.isPremium, messageIds: messageIdsToTranslate, toLang: toLang) { return signal }
         return context.engine.messages.translateMessages(messageIds: messageIdsToTranslate, fromLang: fromLang, toLang: toLang, enableLocalIfPossible: enableLocalIfPossible, enhanced: enhanced)
         |> `catch` { _ -> Signal<Never, NoError> in
             if enhanced { Queue.mainQueue().async { onLocalFailure?() } }

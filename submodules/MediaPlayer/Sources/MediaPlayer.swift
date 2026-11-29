@@ -132,6 +132,13 @@ private final class MediaPlayerContext {
     private var continuePlayingWithoutSoundOnLostAudioSession: Bool
     private let storeAfterDownload: (() -> Void)?
     private let isAudioVideoMessage: Bool
+    // WRAITH: what the playback equalizer treats this player as (WGPlaybackEqualizer)
+    private var wgEqualizerKind: WGPlaybackEqualizerKind {
+        if !self.video {
+            return .audio
+        }
+        return self.isAudioVideoMessage ? .roundVideo : .video
+    }
     
     private var seekId: Int = 0
     
@@ -428,7 +435,7 @@ private final class MediaPlayerContext {
                             }
                         }
                     }
-                })
+                }, wgEqualizerKind: self.wgEqualizerKind) // WRAITH: playback equalizer (voice/music, round video, video)
                 self.audioRenderer = MediaPlayerAudioRendererContext(renderer: renderer)
                 renderer.start()
             }
@@ -511,7 +518,7 @@ private final class MediaPlayerContext {
                                 }
                             }
                         }
-                    })
+                    }, wgEqualizerKind: self.wgEqualizerKind) // WRAITH: playback equalizer (voice/music, round video, video)
                     self.audioRenderer = MediaPlayerAudioRendererContext(renderer: renderer)
                     renderer.start()
                 }

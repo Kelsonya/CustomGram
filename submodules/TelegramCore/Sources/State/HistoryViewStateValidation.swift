@@ -999,7 +999,8 @@ private func validateBatch(postbox: Postbox, network: Network, transaction: Tran
                                     if ghostBaseDeleted {
                                         Logger.shared.log("HistoryValidation", "GhostBase keeping deleted message \(id) in \(id.peerId)")
                                     } else {
-                                        _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])
+                                        // WRAITH: features may keep a message the server no longer has (WGUpdateHooks.messagesWillBeDeleted)
+                                        _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: wgMessageIdsToDelete([id], source: .historyValidation, transaction: transaction, accountPeerId: nil))
                                         Logger.shared.log("HistoryValidation", "deleting message \(id) in \(id.peerId)")
                                     }
                                 }
@@ -1187,7 +1188,8 @@ private func validateReplyThreadBatch(postbox: Postbox, network: Network, transa
                             if ghostBaseDeleted {
                                 Logger.shared.log("HistoryValidation", "GhostBase keeping deleted thread message \(id) in \(id.peerId)")
                             } else {
-                                _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])
+                                // WRAITH: features may keep a message the server no longer has (WGUpdateHooks.messagesWillBeDeleted)
+                                _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: wgMessageIdsToDelete([id], source: .historyValidation, transaction: transaction, accountPeerId: nil))
                                 Logger.shared.log("HistoryValidation", "deleting thread message \(id) in \(id.peerId)")
                             }
                         }

@@ -5,7 +5,10 @@ swift_library(
     module_name = "ChatMessageInteractiveFileNode",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: the transcription quote (W3-1)
+        "//Wraithgram/Features/Voice:ChatMessageInteractiveFileNodeSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -45,6 +48,9 @@ swift_library(
         "//submodules/AudioWaveform",
         "//submodules/DeviceProximity",
         "//submodules/TelegramUI/Components/StaticGlassBackground",
+        # WRAITH: the transcription quote (W3-1)
+        "//submodules/TextFormat:TextFormat",
+        "//submodules/LocalizedPeerData:LocalizedPeerData",
     ],
     visibility = [
         "//visibility:public",

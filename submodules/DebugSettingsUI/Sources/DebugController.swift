@@ -1,4 +1,5 @@
 import Foundation
+import BuildConfig // WRAITH: app group of a re-signed app
 import UIKit
 import MessageWidgetStress
 import Display
@@ -2271,8 +2272,8 @@ public func debugController(sharedContext: SharedAccountContext, context: Accoun
         return getNavigationControllerImpl?()
     })
     
-    let appGroupName = "group.\(Bundle.main.bundleIdentifier!)"
-    let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+    let appGroupName = BuildConfig.appGroupName(baseAppBundleId: Bundle.main.bundleIdentifier!) // WRAITH: app group of a re-signed app
+    let maybeAppGroupUrl = BuildConfig.appGroupContainerURL(appGroupName: appGroupName, baseAppBundleId: Bundle.main.bundleIdentifier!) // WRAITH: re-signed clients sharing one group keep their data apart (BuildConfig.h)
     
     var hasLegacyAppData = false
     if let appGroupUrl = maybeAppGroupUrl {

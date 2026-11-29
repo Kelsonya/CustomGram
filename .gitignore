@@ -86,3 +86,28 @@ submodules/TelegramApi/ObjC/SwiftPMGenerated/
 submodules/TelegramApi/Tests/SwiftPMGenerated/
 /Telegram.app/
 build/accessibility/
+
+# Wraithgram: keys and generated Xcode pin
+build-system/wraithgram-configuration.json
+build-system/WGXcode/
+build-system/WGXcode.bazelrc
+
+# Wraithgram: distribution signing (certificate + profiles) and build output
+build-system/wraithgram-codesigning/
+build-output/
+
+# Wraithgram: App Store Connect API key id + issuer for TestFlight uploads (WGUploadTestFlight.sh)
+build-system/wraithgram-appstoreconnect.json
+
+# Wraithgram: remake notes (plans, agent cards, state, module docs) stay local, out of the public repo
+/WGREMAKE/
+/Wraithgram/**/*.md
+
+# Wraithgram: local Claude Code guide (the tracked CLAUDE.md is upstream Telegram's)
+/CLAUDE.local.md
+/build-system/WGSimCodesigning/
+/build-system/wraithgram-codesigning-device/
+/build-system/WGResignCodesigning/
+# every local configuration (keys, signing variants; WGBuild.sh / WGBuildResign.sh write -sim / -resign);
+# only the template wraithgram-configuration.example.json is committed
+/build-system/wraithgram-configuration-*.json

@@ -28,6 +28,7 @@ import BottomButtonPanelComponent
 import GlassBackgroundComponent
 import EdgeEffect
 import MessageWidgetStorage
+import WGFeaturesShared // WRAITH: Swiftgram-parity settings (W5-SG)
 
 #if DEBUG
 import os.signpost
@@ -2020,7 +2021,7 @@ final class StorageUsageScreenComponent: Component {
                             guard let self, let component = self.component else {
                                 return
                             }
-                            let value = max(5, value)
+                            let value = max(WGExtrasPolicy.minimumCacheSizeLimit, value) // WRAITH: «1 ГБ» is allowed with «Больше вариантов кэша» (WGExtrasPolicy)
                             let _ = updateCacheStorageSettingsInteractively(accountManager: component.context.sharedContext.accountManager, { current in
                                 var current = current
                                 current.defaultCacheStorageLimitGigabytes = value
@@ -3273,6 +3274,7 @@ final class StorageUsageScreenComponent: Component {
                     ]
                 }
                 
+                presetValues = WGExtrasPolicy.keepMediaPresets(presetValues) // WRAITH: «1 час» with «Больше вариантов кэша» (WGExtrasPolicy)
                 if currentValue != 0 && !presetValues.contains(currentValue) {
                     presetValues.append(currentValue)
                     presetValues.sort(by: >)

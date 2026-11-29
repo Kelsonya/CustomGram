@@ -25,6 +25,7 @@ import ChatControllerInteraction
 import LegacyChatHeaderPanelComponent
 import UIKitRuntimeUtils
 import ShimmerEffect
+import WGHooks // WRAITH: message decorations
 
 private enum PinnedMessageAnimation {
     case slideToTop
@@ -863,6 +864,10 @@ final class ChatPinnedMessageTitlePanelNode: ChatTitleAccessoryPanelNode {
                     }
                 }
             }
+            // WRAITH: local text and revealed spoilers in the pinned bar too (WGMessageDecorationHooks)
+            var wgEntities: [MessageTextEntity]? = messageEntities
+            WGMessageDecorationHooks.applyText(&text, entities: &wgEntities, message: message, context: context)
+            messageEntities = wgEntities ?? []
             
             let entities = messageEntities.filter { entity in
                 switch entity.type {

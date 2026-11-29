@@ -1,4 +1,5 @@
 import Foundation
+import BuildConfig // WRAITH: app group of a re-signed app
 
 public enum WidgetCodingError: Error {
     case generic
@@ -361,10 +362,8 @@ public struct WidgetPresentationData: Codable, Equatable {
         let baseAppBundleId = "ph.telegra.Telegraph"
         _ = baseAppBundleId
         
-        let appGroupName = "group.ph.telegra.Telegraph"
-        
-        _ = appGroupName
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let appGroupName = BuildConfig.appGroupName(baseAppBundleId: baseAppBundleId) // WRAITH: app group of a re-signed app (BuildConfig.h)
+        let maybeAppGroupUrl = BuildConfig.appGroupContainerURL(appGroupName: appGroupName, baseAppBundleId: baseAppBundleId) // WRAITH: re-signed clients sharing one group keep their data apart (BuildConfig.h)
         
         guard let appGroupUrl = maybeAppGroupUrl else {
             return WidgetPresentationData.default

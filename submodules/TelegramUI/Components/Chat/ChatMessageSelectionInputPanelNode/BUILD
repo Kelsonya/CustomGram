@@ -24,6 +24,10 @@ swift_library(
         "//submodules/TelegramUI/Components/GlassBackgroundComponent",
         "//submodules/ComponentFlow",
         "//submodules/Components/ComponentDisplayAdapters",
+        # WRAITH: Swiftgram-parity settings and points (W5-SG)
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
+        "//Wraithgram/Features/Extras:WGExtrasHooks",
     ],
     visibility = [
         "//visibility:public",

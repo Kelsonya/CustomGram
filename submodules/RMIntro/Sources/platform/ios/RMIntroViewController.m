@@ -155,6 +155,7 @@ typedef enum {
     bool _loadedView;
     
     NSInteger _accessibilityPendingPage;
+    bool _ggStaticLogo; // WRAITH: client branding — the still Wraithgram icon replaces the animated logo
 }
 @end
 
@@ -204,6 +205,14 @@ typedef enum {
                 }
             } else {
                 englishStrings[key] = key;
+            }
+        }
+        // WRAITH: client branding — the intro reads en.lproj directly, past PresentationStrings'
+        // wgBrandedString, so «Telegram» on its pages becomes the app's display name here
+        NSString *wgBrandName = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleDisplayName"];
+        if ([wgBrandName isKindOfClass:[NSString class]] && wgBrandName.length != 0 && ![wgBrandName isEqualToString:@"Telegram"]) {
+            for (NSString *key in stringKeys) {
+                englishStrings[key] = [englishStrings[key] stringByReplacingOccurrencesOfString:@"Telegram" withString:wgBrandName];
             }
         }
         _englishStrings = englishStrings;
@@ -261,6 +270,9 @@ typedef enum {
 
 - (void)startTimer
 {
+    if (_ggStaticLogo) { // WRAITH: nothing to animate with the still logo
+        return;
+    }
     if (_updateAndRenderTimer == nil)
     {
         _updateAndRenderTimer = [NSTimer timerWithTimeInterval:1.0f / 60.0f target:self selector:@selector(updateAndRender) userInfo:nil repeats:true];
@@ -348,6 +360,27 @@ typedef enum {
         _glkView.enableSetNeedsDisplay = false;
         _glkView.userInteractionEnabled = false;
         _glkView.delegate = self;
+        
+        // WRAITH: client branding — Telegram's animated logo is not drawn; the app's own icon stands
+        // still in its place (the view keeps its frame, layout and entrance animation)
+        UIImage *wgLogo = [UIImage imageNamed:@"WraithgramIcon@3x"];
+        if (wgLogo != nil) {
+            _glkView.delegate = nil;
+            CGFloat logoSide = isIpad ? 144.0f : 120.0f;
+            UIImageView *logoView = [[UIImageView alloc] initWithFrame:CGRectMake((size - logoSide) / 2.0f, (size - logoSide) / 2.0f, logoSide, logoSide)];
+            logoView.image = wgLogo;
+            logoView.contentMode = UIViewContentModeScaleAspectFill;
+            logoView.layer.cornerRadius = logoSide * 0.2237f;
+            if (@available(iOS 13.0, *)) {
+                logoView.layer.cornerCurve = kCACornerCurveContinuous;
+            }
+            logoView.clipsToBounds = true;
+            [_glkView addSubview:logoView];
+            [self.view addSubview:_glkView];
+            _ggStaticLogo = true;
+            _isOpenGLLoaded = true;
+            return;
+        }
         
         [self setupGL];
         [self.view addSubview:_glkView];
@@ -446,6 +479,11 @@ typedef enum {
 }
 
 - (UIView *)createAnimationSnapshot {
+    if (_ggStaticLogo) { // WRAITH: the still logo is a plain view, not GL content
+        UIView *snapshotView = [_glkView snapshotViewAfterScreenUpdates:false];
+        snapshotView.frame = _glkView.frame;
+        return snapshotView;
+    }
     UIImage *image = _glkView.snapshot;
     UIImageView *imageView = [[UIImageView alloc] initWithFrame:_glkView.frame];
     imageView.image = image;

@@ -4,6 +4,7 @@ import AsyncDisplayKit
 import Display
 import TelegramPresentationData
 import WallpaperBackgroundNode
+import WGAppearanceSettings // WRAITH: bubble editor (fill opacity)
 
 public enum ChatMessageBackgroundMergeType: Equatable {
     case None, Side, Top(side: Bool), Bottom, Both, Extracted
@@ -72,6 +73,8 @@ public class ChatMessageBackground: ASDisplayNode {
     private var imageFrame: CGRect?
     private var imageView: UIImageView?
     private var imageViewImage: UIImage?
+    // WRAITH: bubble fill opacity of the bubble editor; 1 = upstream
+    private var wgFillAlpha: CGFloat = 1.0
 
     private var tearBands: [BubbleTearBand] = []
     private var tearMaskView: BubbleTearMaskView?
@@ -108,6 +111,7 @@ public class ChatMessageBackground: ASDisplayNode {
         
         imageView.image = self.imageViewImage
         imageView.tintColor = self.customHighlightColor
+        imageView.alpha = self.wgFillAlpha // WRAITH: bubble fill opacity
         
         if let imageFrame = self.imageFrame {
             imageView.frame = imageFrame
@@ -254,6 +258,9 @@ public class ChatMessageBackground: ASDisplayNode {
         self.graphics = graphics
         self.backgroundNode = backgroundNode
         self.hasWallpaper = hasWallpaper
+        // WRAITH: bubble fill opacity (appearance snapshot; a change rebuilds the theme, so `graphics` changes too)
+        self.wgFillAlpha = CGFloat(WGAppearanceSnapshot.current.bubbles?.backgroundAlpha ?? 1.0)
+        self.imageView?.alpha = self.wgFillAlpha
         
         var image: UIImage?
         
@@ -677,6 +684,8 @@ public final class ChatMessageBubbleBackdrop: ASDisplayNode {
             if let maskView = self.maskView {
                 maskView.image = self.overrideMask ? nil : bubbleMaskForType(type, graphics: essentialGraphics)
             }
+            // WRAITH: bubble fill opacity of the bubble editor (appearance snapshot)
+            self.backgroundContent?.alpha = CGFloat(WGAppearanceSnapshot.current.bubbles?.backgroundAlpha ?? 1.0)
 
             // A mask created or re-imaged just now has no bands yet.
             self.updateTearBands(animation: .None)

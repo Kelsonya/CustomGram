@@ -26,6 +26,8 @@ func _internal_setSecretChatMessageAutoremoveTimeoutInteractively(transaction: T
 }
 
 func _internal_addSecretChatMessageScreenshot(account: Account, peerId: PeerId) -> Signal<Void, NoError> {
+    // WRAITH: features may keep a screenshot from being reported (WGRestrictionHooks.reportScreenshot)
+    if !wgShouldReportScreenshot(peerId: peerId) { return .complete() }
     return account.postbox.transaction { transaction -> Void in
         if let _ = transaction.getPeer(peerId) as? TelegramSecretChat, let state = transaction.getPeerChatState(peerId) as? SecretChatState {
             switch state.embeddedState {

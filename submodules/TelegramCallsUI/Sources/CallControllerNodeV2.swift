@@ -18,6 +18,7 @@ import TelegramVoip
 import MetalEngine
 import DeviceAccess
 import LibYuvBinding
+import WGCallsMediaHooks // WRAITH: Wraithgram call overlay (WGCallsMediaHooks.screenOverlay)
 
 private final class GhostBaseCallBackdropView:
     UIView {
@@ -323,6 +324,8 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
     private var panGestureState: PanGestureState?
     private var notifyDismissedInteractivelyOnPanGestureApply: Bool = false
     
+    private var wgOverlay: WGCallScreenOverlay? // WRAITH: soundboard, stats, recording indicator, masks column
+    
     private var signalQualityTimer: Foundation.Timer?
     
     init(
@@ -359,6 +362,10 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
         self.containerView.addSubview(
             self.callScreen
         )
+        
+        // WRAITH: Wraithgram call overlay above the call screen (WGCallsMediaHooks.screenOverlay)
+        self.wgOverlay = WGCallsMediaHooks.makeScreenOverlay(WGCallScreen(context: call.context, call: call, groupCall: nil, audioDevice: (call as? PresentationCallImpl)?.sharedAudioContext?.audioDevice, present: { [weak self] controller in self?.present?(controller) }))
+        if let wgOverlay = self.wgOverlay { self.containerView.addSubview(wgOverlay.view) }
         
         // UIKit posts orientation changes only while someone generates them; the camera capturer
         // does so only while the local camera is on, and the remote video must follow the phone
@@ -547,6 +554,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
         self.audioOutputCheckTimer?.invalidate()
         self.signalQualityTimer?.invalidate()
         self.applicationInForegroundDisposable?.dispose()
+        self.wgOverlay?.screenWillClose() // WRAITH: see wgOverlay
     }
     
     func updateAudioOutputs(availableOutputs: [AudioSessionOutput], currentOutput: AudioSessionOutput?) {
@@ -1151,6 +1159,13 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
                 state: callScreenState,
                 transition: ComponentTransition(transition)
             )
+        }
+        // WRAITH: see wgOverlay
+        if let wgOverlay = self.wgOverlay {
+            var wgIsTerminated = false
+            if let lifecycleState = self.callScreenState?.lifecycleState, case .terminated = lifecycleState { wgIsTerminated = true }
+            transition.updateFrame(view: wgOverlay.view, frame: CGRect(origin: CGPoint(), size: layout.size))
+            wgOverlay.update(size: layout.size, insets: layout.insets(options: [.statusBar]), state: WGCallScreenState(hasLocalVideo: self.callScreenState?.localVideo != nil, signalQuality: self.smoothSignalQuality.flatMap { Int(round($0)) }, activeSince: self.callStartTimestamp, isTerminated: wgIsTerminated), transition: transition)
         }
     }
 }

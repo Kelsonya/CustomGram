@@ -5,12 +5,17 @@ swift_library(
     module_name = "ImageCompression",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: outgoing photo size / quality / pixels (WGOutgoingImageHooks)
+        "//Wraithgram/WGHooks:ImageCompressionHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
         "//submodules/MozjpegBinding:MozjpegBinding",
+        # WRAITH: hook points
+        "//Wraithgram/WGCore:WGCore",
     ],
     visibility = [
         "//visibility:public",

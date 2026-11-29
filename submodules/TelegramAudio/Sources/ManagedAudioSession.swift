@@ -1302,6 +1302,8 @@ public final class ManagedAudioSessionImpl: NSObject, ManagedAudioSession {
                     try AVAudioSession.sharedInstance().overrideOutputAudioPort(.none)
             }
         }
+        // WRAITH: record voice messages and round videos with the built-in microphone (WGAudioSessionHooks)
+        wgApplyBuiltInMicrophoneIfNeeded(isRecording: type.isRecord, isHeadsetConnected: self.isHeadsetPluggedInValue)
     }
     
     private func activate() {

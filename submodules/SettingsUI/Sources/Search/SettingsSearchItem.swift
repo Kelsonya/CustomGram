@@ -15,6 +15,8 @@ import ChatListSearchItemHeader
 import EdgeEffect
 import ComponentFlow
 import ComponentDisplayAdapters
+// WRAITH: Wraithgram tile for Wraithgram search results
+import WGSettingsUI
 
 extension SettingsSearchableItemIcon {
     func image() -> UIImage? {
@@ -71,6 +73,9 @@ extension SettingsSearchableItemIcon {
                 return PresentationResourcesSettings.premiumGift
             case .powerSaving:
                 return PresentationResourcesSettings.powerSaving
+            case .wraithgram:
+                // WRAITH: the «Wraithgram» tile from WGSettingsUI
+                return wgSettingsTileIcon()
         }
     }
 }

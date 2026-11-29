@@ -233,7 +233,8 @@ public class UnauthorizedAccount {
         
         self.stateManager.reset()
 
-        self.proxySettingsDisposable.set((accountManager.sharedData(keys: [SharedDataKeys.proxySettings])
+        // WRAITH: re-read the proxy when its policy changes (WGNetworkHooks.proxyPolicyDidChange)
+        self.proxySettingsDisposable.set((wgWithProxyPolicyUpdates(accountManager.sharedData(keys: [SharedDataKeys.proxySettings]))
         |> map { sharedData -> ProxyServerSettings? in
             return sharedData.entries[SharedDataKeys.proxySettings]?.get(ProxySettings.self)?.effectiveActiveServer
         }
@@ -1464,6 +1465,8 @@ public class Account {
     public let hiddenStorySubscriptionsContext: StorySubscriptionsContext?
     
     public init(accountManager: AccountManager<TelegramAccountManagerTypes>, id: AccountRecordId, basePath: String, testingEnvironment: Bool, postbox: Postbox, network: Network, networkArguments: NetworkInitializationArguments, peerId: PeerId, auxiliaryMethods: AccountAuxiliaryMethods, supplementary: Bool, isSupportUser: Bool) {
+        // WRAITH: load the account's Wraithgram settings before its managers start (WGAccountHooks.accountWillStart)
+        wgAccountWillStart(id: id, basePath: basePath, peerId: peerId, supplementary: supplementary, postbox: postbox, network: network)
         self.accountManager = accountManager
         self.id = id
         self.basePath = basePath
@@ -1537,8 +1540,9 @@ public class Account {
         } else {
             ghostBasePresenceSignal = self.shouldKeepOnlinePresence.get()
         }
+        // WRAITH: features may override the online status (WGPresenceHooks.onlinePresence)
         self.accountPresenceManager = AccountPresenceManager(
-            shouldKeepOnlinePresence: ghostBasePresenceSignal,
+            shouldKeepOnlinePresence: wgOnlinePresenceSignal(ghostBasePresenceSignal, accountId: id, accountPeerId: peerId),
             network: network
         )
         #if os(iOS)
@@ -1803,7 +1807,8 @@ public class Account {
                 event: "user background operation set blocked"
             )
         }
-        self.managedOperationsDisposable.add((accountManager.sharedData(keys: [SharedDataKeys.proxySettings])
+        // WRAITH: re-read the proxy when its policy changes (WGNetworkHooks.proxyPolicyDidChange)
+        self.managedOperationsDisposable.add((wgWithProxyPolicyUpdates(accountManager.sharedData(keys: [SharedDataKeys.proxySettings]))
         |> map { sharedData -> ProxyServerSettings? in
             if let settings = sharedData.entries[SharedDataKeys.proxySettings]?.get(ProxySettings.self) {
                 return settings.effectiveActiveServer
@@ -2115,6 +2120,8 @@ public func standaloneStateManager(
                             return .single(nil)
                         case let authorizedState as AuthorizedAccountState:
                             Logger.shared.log("StandaloneStateManager", "state is valid")
+                            // WRAITH: load the account's Wraithgram settings in the extension, before its network starts (WGAccountHooks)
+                            wgStandaloneAccountWillStart(id: id, basePath: path, peerId: authorizedState.peerId)
                             
                             return postbox.transaction { transaction -> String? in
                                 return (transaction.getPeer(authorizedState.peerId) as? TelegramUser)?.phone

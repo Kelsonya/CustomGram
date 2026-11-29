@@ -509,9 +509,15 @@ private final class FetchImpl {
             self.jerkgramBoostIsStory = isStory
             self.fastDownloads = network.engineKind == .rust
             self.jerkgramBoost = JerkgramDownloadBoostPolicy.parameters(mode: JerkgramDownloadBoostSettings.mode(accountPeerId: accountPeerId.toInt64()), size: size, isStory: isStory, fastDownloads: self.fastDownloads, encrypted: encryptionKey != nil)
-            self.defaultPartSize = self.jerkgramBoost.partSize
+            if isStory {
+                self.defaultPartSize = self.jerkgramBoost.partSize
+            } else {
+                // WRAITH: features may tune download parts (WGNetworkHooks.downloadParameters)
+                self.defaultPartSize = wgDownloadPartSize(self.jerkgramBoost.partSize, fileSize: size)
+            }
             self.cdnPartSize = 128 * 1024
-            self.masterPendingParts = self.jerkgramBoost.maxPendingParts
+            // WRAITH: features may tune download parts (WGNetworkHooks.downloadParameters)
+            self.masterPendingParts = wgDownloadPendingParts(self.jerkgramBoost.maxPendingParts, fileSize: size)
             self.cdnPendingParts = self.fastDownloads ? fastDownloadCdnPendingParts : 6
             if self.jerkgramBoost.mode != .off && JerkgramDownloadBoostSettings.takeDebugLogSlot() {
                 Logger.shared.log("JerkgramDownloadBoost", "mode=" + self.jerkgramBoost.mode.rawValue + " path=DC rust=" + String(self.fastDownloads) + " part=" + String(self.defaultPartSize) + " pending=" + String(self.masterPendingParts) + " initialWindow=" + String(self.jerkgramBoost.initialWindow))

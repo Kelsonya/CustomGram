@@ -115,6 +115,8 @@ private func synchronizeConsumeMessageContents(transaction: Transaction, network
         return .complete()
     }
 
+    // WRAITH: features may keep "listened / viewed" on the device (WGPresenceHooks.sendReadReceipt)
+    if !wgShouldSendReadReceipt(peerId: peerId, kind: .messageContents(ids: operation.messageIds), accountPeerId: stateManager.accountPeerId) { return .complete() }
     if peerId.namespace == Namespaces.Peer.CloudUser || peerId.namespace == Namespaces.Peer.CloudGroup {
         return network.request(Api.functions.messages.readMessageContents(id: operation.messageIds.map { $0.id }))
         |> map(Optional.init)

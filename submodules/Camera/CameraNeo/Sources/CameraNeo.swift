@@ -7,6 +7,8 @@ import SwiftSignalKit
 import DeviceModel
 import Camera
 import os.log
+// WRAITH: Wraithgram round video settings and frame processor (masks)
+import WGCameraPipeline
 
 private let cameraCaptureLog = OSLog(subsystem: "org.telegram.CameraNeo", category: "Capture")
 
@@ -74,6 +76,16 @@ final class CameraNeo: NSObject, CameraProtocol {
 
     let metrics: Camera.Metrics
 
+    // WRAITH: round video settings of this session (snapshot), the frame processor (masks) and the
+    // capture parameters derived from them; defaults are upstream's 640×480 at 30 fps
+    private let wgRecording: WGRoundVideoRecordingConfig
+    // WRAITH: the zoom asked for since the last flip (`setZoomLevel`'s level, nil = 1×). A flip
+    // reconfigures the session after the request arrives, so the new device takes it from here.
+    private let wgRequestedZoomLevel = Atomic<CGFloat?>(value: nil)
+    private let wgFrameProcessor: WGCameraFrameProcessor?
+    private var wgFrameRate: Double = roundVideoCaptureFrameRate
+    private var wgFormatDescription: CMVideoFormatDescription?
+
     init(
         configuration: Camera.Configuration,
         previewView: CameraPreviewView?,
@@ -92,6 +104,9 @@ final class CameraNeo: NSObject, CameraProtocol {
         self.positionValue = Atomic<Camera.Position>(value: configuration.position)
         self.positionPromise = ValuePromise<Camera.Position>(configuration.position)
         self.metrics = Camera.Metrics(model: DeviceModel.current)
+        // WRAITH: see `wgRecording`
+        self.wgRecording = configuration.isRoundVideo ? WGRoundVideoConfig.recording() : .standard
+        self.wgFrameProcessor = configuration.frameProcessor
 
         if useMultiCam, #available(iOS 13.0, *) {
             self.session = AVCaptureMultiCamSession()
@@ -221,6 +236,7 @@ final class CameraNeo: NSObject, CameraProtocol {
         guard previousPosition != position else {
             return
         }
+        let _ = self.wgRequestedZoomLevel.swap(nil) // WRAITH: the new camera starts at 1× unless asked otherwise
 
         let switchGeneration = self.useMultiCam ? 0 : self.singleCameraSwitchGeneration.modify { $0 + 1 }
 
@@ -353,11 +369,11 @@ final class CameraNeo: NSObject, CameraProtocol {
                     let processor: RoundVideoFrameProcessor
                     if let current = self.frameProcessor {
                         processor = current
-                    } else if let decorationResources, let current = RoundVideoFrameProcessor(mediaQueue: self.mediaQueue, decorationResources: decorationResources, mode: self.roundVideoMode) {
+                    } else if let decorationResources, let current = RoundVideoFrameProcessor(mediaQueue: self.mediaQueue, decorationResources: decorationResources, mode: self.roundVideoMode, outputSide: self.wgOutputSide /* WRAITH: round video resolution */) {
                         self.frameProcessor = current
                         processor = current
                     } else {
-                        guard let current = RoundVideoFrameProcessor(mediaQueue: self.mediaQueue, decorationResources: nil, mode: self.roundVideoMode) else {
+                        guard let current = RoundVideoFrameProcessor(mediaQueue: self.mediaQueue, decorationResources: nil, mode: self.roundVideoMode, outputSide: self.wgOutputSide /* WRAITH: round video resolution */) else {
                             let _ = self.recordingActive.modify { _ in false }
                             let _ = self.recordingStopRequested.modify { _ in false }
                             if subscriberActive.swap(false) {
@@ -374,8 +390,11 @@ final class CameraNeo: NSObject, CameraProtocol {
                         mediaQueue: self.mediaQueue,
                         processor: processor,
                         url: outputUrl,
-                        hasAudio: self.configuration.audio,
+                        hasAudio: self.wgCapturesAudio, // WRAITH: «record without sound»
                         initialPosition: self.positionValue.with { $0 },
+                        // WRAITH: bitrate, codec and watermark from the round video settings
+                        wgRecording: self.wgRecording,
+                        wgWatermark: WGRoundVideoConfig.watermark(side: processor.outputSide),
                         mode: self.roundVideoMode,
                         usesMultiCam: self.useMultiCam,
                         log: self.log,
@@ -408,7 +427,7 @@ final class CameraNeo: NSObject, CameraProtocol {
                                         path: url.path,
                                         thumbnail: thumbnail ?? UIImage(),
                                         isMirrored: false,
-                                        dimensions: CGSize(width: RoundVideoFrameProcessor.outputWidth, height: RoundVideoFrameProcessor.outputHeight)
+                                        dimensions: CGSize(width: processor.outputSide, height: processor.outputSide) // WRAITH: round video resolution
                                     ),
                                     additional: nil,
                                     duration: duration,
@@ -507,24 +526,27 @@ final class CameraNeo: NSObject, CameraProtocol {
     }
 
     func setZoomLevel(_ zoomLevel: CGFloat) {
-        self.updateZoom { device in
-            return 1.0 + zoomLevel
+        let _ = self.wgRequestedZoomLevel.swap(zoomLevel) // WRAITH: survives a flip that is still reconfiguring
+        self.updateZoom { [weak self] device in
+            return (self?.wgNeutralZoomFactor(device) ?? 1.0) * (1.0 + zoomLevel) // WRAITH: relative to 1× (the ultra-wide camera makes 0.5× possible)
         }
     }
 
     func setZoomDelta(_ zoomDelta: CGFloat) {
+        let _ = self.wgRequestedZoomLevel.swap(nil) // WRAITH: a pinch replaces the requested zoom
         self.updateZoom { device in
             return device.videoZoomFactor * zoomDelta
         }
     }
 
     func rampZoom(_ zoomLevel: CGFloat, rate: CGFloat) {
+        let _ = self.wgRequestedZoomLevel.swap(zoomLevel - 1.0) // WRAITH: the ramp's target is the requested zoom (1.0 = 1×)
         self.sessionQueue.async { [weak self] in
             guard let self, let device = self.activeDevice else {
                 return
             }
             self.withLockedDevice(device) { device in
-                device.ramp(toVideoZoomFactor: self.clampedZoom(zoomLevel, device: device), withRate: Float(rate))
+                device.ramp(toVideoZoomFactor: self.clampedZoom(zoomLevel * self.wgNeutralZoomFactor(device), device: device), withRate: Float(rate)) // WRAITH: 1.0 = 1×, not the ultra-wide 0.5×
             }
         }
     }
@@ -611,7 +633,7 @@ final class CameraNeo: NSObject, CameraProtocol {
         } else {
             videoConfigured = self.configureSingleCameraVideo(position: self.positionValue.with { $0 }, addOutput: true)
         }
-        let audioConfigured = !self.configuration.audio || self.configureAudio()
+        let audioConfigured = !self.wgCapturesAudio || self.configureAudio() // WRAITH: no microphone when recording without sound
         self.session.commitConfiguration()
         self.configureVideoStabilization()
         if videoConfigured && self.useMultiCam {
@@ -645,11 +667,15 @@ final class CameraNeo: NSObject, CameraProtocol {
     }
 
     private func configureSingleCameraVideo(position: Camera.Position, addOutput: Bool) -> Bool {
-        guard let device = self.makeVideoDevice(position: position) else {
+        guard var device = self.makeVideoDevice(position: position) else {
             return false
         }
-        guard self.configureCaptureFormat(device: device) else {
-            return false
+        if !self.configureCaptureFormat(device: device) {
+            // WRAITH: the ultra-wide virtual camera has no matching format: the plain wide camera, as upstream
+            guard self.wgIsUltraWideVirtualDevice(device), let fallback = self.makeWideVideoDevice(position: position), self.configureCaptureFormat(device: fallback) else {
+                return false
+            }
+            device = fallback
         }
 
         let videoInput: AVCaptureDeviceInput
@@ -662,7 +688,8 @@ final class CameraNeo: NSObject, CameraProtocol {
             return false
         }
         self.session.addInput(videoInput)
-        self.configureFrameRate(roundVideoCaptureFrameRate, device: device, input: videoInput)
+        self.configureFrameRate(self.wgFrameRate, device: device, input: videoInput) // WRAITH: 30 or 60 fps
+        self.wgApplyNeutralZoom(device) // WRAITH: the ultra-wide virtual camera at 1×, also after a flip
 
         if addOutput {
             guard let output = self.makeVideoOutput(), self.session.canAddOutput(output) else {
@@ -706,8 +733,9 @@ final class CameraNeo: NSObject, CameraProtocol {
 
         multiCamSession.addInputWithNoConnections(backInput)
         multiCamSession.addInputWithNoConnections(frontInput)
-        self.configureFrameRate(roundVideoCaptureFrameRate, device: backDevice, input: backInput)
-        self.configureFrameRate(roundVideoCaptureFrameRate, device: frontDevice, input: frontInput)
+        // WRAITH: 30 or 60 fps (60 records with one camera, so this stays 30 here)
+        self.configureFrameRate(self.wgFrameRate, device: backDevice, input: backInput)
+        self.configureFrameRate(self.wgFrameRate, device: frontDevice, input: frontInput)
         multiCamSession.addOutputWithNoConnections(backOutput)
         multiCamSession.addOutputWithNoConnections(frontOutput)
 
@@ -828,6 +856,21 @@ final class CameraNeo: NSObject, CameraProtocol {
     }
 
     private func makeVideoDevice(position: Camera.Position) -> AVCaptureDevice? {
+        // WRAITH: Wraithgram's 0.5× zoom of round videos: the back camera as the virtual camera with the
+        // ultra-wide lens (one camera only; the dual-camera session keeps the plain one)
+        if self.wgRecording.usesUltraWideCamera, position == .back, !self.useMultiCam, #available(iOS 13.0, *) {
+            if let device = AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back) {
+                return device
+            }
+            if let device = AVCaptureDevice.default(.builtInDualWideCamera, for: .video, position: .back) {
+                return device
+            }
+        }
+        return self.makeWideVideoDevice(position: position)
+    }
+
+    // WRAITH: upstream's own choice, also the fallback of the ultra-wide virtual camera
+    private func makeWideVideoDevice(position: Camera.Position) -> AVCaptureDevice? {
         if let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position) {
             return device
         }
@@ -839,6 +882,17 @@ final class CameraNeo: NSObject, CameraProtocol {
     }
 
     private func configureCaptureFormat(device: AVCaptureDevice) -> Bool {
+        // WRAITH: capture format and frame rate from the round video settings when they differ from
+        // Telegram's: the first option that the device supports wins, the last one is 640×480 at 30 fps
+        if self.wgUsesOwnCaptureFormat {
+            for option in self.wgCaptureOptions {
+                if let format = self.wgCaptureFormat(device: device, width: option.width, height: option.height, frameRate: option.frameRate), self.applyCaptureFormat(format, device: device) {
+                    self.wgFrameRate = option.frameRate
+                    return true
+                }
+            }
+            return false
+        }
         guard let selectedFormat = roundVideoCaptureFormat(for: device, requiresMultiCam: self.useMultiCam, mode: self.roundVideoMode) else {
             return false
         }
@@ -855,6 +909,10 @@ final class CameraNeo: NSObject, CameraProtocol {
             }
             if device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
+            }
+            // WRAITH: the ultra-wide virtual camera starts at 1× (its own factor 1 is the 0.5× lens)
+            if self.wgIsUltraWideVirtualDevice(device) {
+                device.videoZoomFactor = self.clampedZoom(self.wgNeutralZoomFactor(device), device: device)
             }
             return true
         } catch {
@@ -926,7 +984,7 @@ final class CameraNeo: NSObject, CameraProtocol {
                 continue
             }
             let supportsStandard = connection.isVideoStabilizationSupported && device.activeFormat.isVideoStabilizationModeSupported(.standard)
-            connection.preferredVideoStabilizationMode = supportsStandard ? .standard : .off
+            connection.preferredVideoStabilizationMode = self.wgStabilizationMode(device: device, upstream: supportsStandard ? .standard : .off) // WRAITH: stabilization setting
             self.stabilizationObservers.append(connection.observe(\.activeVideoStabilizationMode, options: [.new]) { [weak self, weak connection] _, _ in
                 self?.sessionQueue.async { [weak self, weak connection] in
                     guard let self, let connection,
@@ -1023,6 +1081,37 @@ final class CameraNeo: NSObject, CameraProtocol {
         }
     }
 
+    // WRAITH: a virtual camera that starts with the ultra-wide lens (zoom factor 1 = 0.5×)
+    private func wgIsUltraWideVirtualDevice(_ device: AVCaptureDevice) -> Bool {
+        if #available(iOS 13.0, *) {
+            return device.isVirtualDevice && device.constituentDevices.first?.deviceType == .builtInUltraWideCamera
+        }
+        return false
+    }
+
+    // WRAITH: the ultra-wide virtual camera at 1× once its input is in the session. The factor set with
+    // the format did not survive adding the input: a flip to the back camera showed the 0.5× lens while
+    // the zoom slider said 1×.
+    private func wgApplyNeutralZoom(_ device: AVCaptureDevice) {
+        guard self.wgIsUltraWideVirtualDevice(device) else {
+            return
+        }
+        // WRAITH: the zoom asked for while the flip was reconfiguring («0,5× на задней камере»): applied
+        // to the new device here, or the camera showed 1× under a slider at 0.5×.
+        let requestedLevel = self.wgRequestedZoomLevel.with { $0 } ?? 0.0
+        self.withLockedDevice(device) { device in
+            device.videoZoomFactor = self.clampedZoom(self.wgNeutralZoomFactor(device) * (1.0 + requestedLevel), device: device) // WRAITH: see requestedLevel
+        }
+    }
+
+    // WRAITH: the zoom factor of 1× — the switch-over to the wide lens on the ultra-wide virtual camera, 1 elsewhere
+    private func wgNeutralZoomFactor(_ device: AVCaptureDevice) -> CGFloat {
+        if #available(iOS 13.0, *), self.wgIsUltraWideVirtualDevice(device), let wideIndex = device.constituentDevices.firstIndex(where: { $0.deviceType == .builtInWideAngleCamera }), wideIndex > 0, wideIndex - 1 < device.virtualDeviceSwitchOverVideoZoomFactors.count {
+            return CGFloat(device.virtualDeviceSwitchOverVideoZoomFactors[wideIndex - 1].doubleValue)
+        }
+        return 1.0
+    }
+
     private func clampedZoom(_ value: CGFloat, device: AVCaptureDevice) -> CGFloat {
         let minimum = max(1.0, device.minAvailableVideoZoomFactor)
         let maximum = max(minimum, device.maxAvailableVideoZoomFactor)
@@ -1075,8 +1164,12 @@ final class CameraNeo: NSObject, CameraProtocol {
     }
 
     @objc private func sessionRuntimeError(_ notification: Notification) {
-        guard let errorValue = notification.userInfo?[AVCaptureSessionErrorKey] as? NSError,
-              AVError(_nsError: errorValue).code == .mediaServicesWereReset else {
+        // WRAITH: two guards — any error other than a media-services reset goes to wgSessionDidFail (upstream returned)
+        guard let errorValue = notification.userInfo?[AVCaptureSessionErrorKey] as? NSError else {
+            return
+        }
+        guard AVError(_nsError: errorValue).code == .mediaServicesWereReset else {
+            self.wgSessionDidFail() // WRAITH: see wgSessionDidFail
             return
         }
         self.sessionQueue.async { [weak self] in
@@ -1105,6 +1198,155 @@ final class CameraNeo: NSObject, CameraProtocol {
             }
             self.session.startRunning()
         }
+    }
+}
+
+// WRAITH: Wraithgram round video settings and frame processor
+extension CameraNeo {
+    /// Any other runtime error stops the session for good (a dual-camera session over its hardware
+    /// budget, a device it can not run…). Upstream ignored it, so the recording waited for frames that
+    /// never came; now it fails, and the round camera screen goes on with the legacy camera
+    /// (`VideoMessageCameraScreen.Node.wgFallBackToLegacyCamera`). Only once the session has stopped,
+    /// and only before anything was recorded: a clip already under way is finished by «stop» as before.
+    func wgSessionDidFail() {
+        self.sessionQueue.async { [weak self] in
+            guard let self, !self.isInvalidated, !self.session.isRunning, self.recordingDuration.with({ $0 }) == 0.0 else {
+                return
+            }
+            let error = CameraRecordingError.videoRecorderInitializationError
+            let _ = self.captureInitializationStatus.modify { _ in .failed(error) }
+            self.mediaQueue.async { [weak self] in
+                self?.recorder?.failInitialization(error)
+            }
+        }
+    }
+
+    private var wgCapturesAudio: Bool {
+        return self.configuration.audio && !self.wgRecording.muteAudio
+    }
+
+    private var wgOutputSide: Int {
+        return self.wgRecording.outputSide(defaultSide: RoundVideoFrameProcessor.outputWidth)
+    }
+
+    /// The round video settings ask for a capture of their own (a side or a frame rate other than
+    /// Telegram's); otherwise the capture is Telegram's (`roundVideoCaptureFormat`).
+    private var wgUsesOwnCaptureFormat: Bool {
+        return self.wgRecording.side != nil || Double(self.wgRecording.frameRate) != roundVideoCaptureFrameRate
+    }
+
+    /// The format of one capture option: `width` 0 = any 4:3 format at least `height` high (up to
+    /// 1440 — the photo-sized ones are slow and heavy), the smallest matching one first.
+    private func wgCaptureFormat(device: AVCaptureDevice, width: Int32, height: Int32, frameRate: Double) -> AVCaptureDevice.Format? {
+        let candidates = device.formats.filter { format in
+            if self.useMultiCam, #available(iOS 13.0, *), !format.isMultiCamSupported {
+                return false
+            }
+            let dimensions = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            let mediaSubtype = CMFormatDescriptionGetMediaSubType(format.formatDescription)
+            let matchesSize = width == 0 ? (dimensions.width * 3 == dimensions.height * 4 && dimensions.height >= height && dimensions.height <= 1440) : (dimensions.width == width && dimensions.height == height)
+            guard matchesSize,
+                  (mediaSubtype == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || mediaSubtype == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange) else {
+                return false
+            }
+            return format.videoSupportedFrameRateRanges.contains(where: {
+                $0.minFrameRate <= frameRate && $0.maxFrameRate >= frameRate
+            })
+        }
+        return candidates.min { lhs, rhs in
+            let lhsHeight = CMVideoFormatDescriptionGetDimensions(lhs.formatDescription).height
+            let rhsHeight = CMVideoFormatDescriptionGetDimensions(rhs.formatDescription).height
+            if lhsHeight != rhsHeight {
+                return lhsHeight < rhsHeight
+            }
+            let lhsMaximumFps = lhs.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0.0
+            let rhsMaximumFps = rhs.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0.0
+            return lhsMaximumFps < rhsMaximumFps
+        }
+    }
+
+    private var wgCaptureOptions: [(width: Int32, height: Int32, frameRate: Double)] {
+        var options: [(width: Int32, height: Int32, frameRate: Double)] = []
+        let frameRate = Double(self.wgRecording.frameRate)
+        if self.wgRecording.needsHighResolutionCapture(defaultSide: RoundVideoFrameProcessor.outputWidth) {
+            // A 4:3 format first (width 0 = «4:3, at least this high», see configureCaptureFormat): the
+            // square of a round video keeps the sensor's whole short side, as upstream's 640×480 does.
+            // From 1280×720 (16:9) it lost a quarter of the view — the front camera looked zoomed in.
+            let side = Int32(self.wgRecording.outputSide(defaultSide: RoundVideoFrameProcessor.outputWidth))
+            options.append((0, side, frameRate))
+            options.append((1280, 720, frameRate))
+            if frameRate != roundVideoCaptureFrameRate {
+                options.append((0, side, roundVideoCaptureFrameRate))
+                options.append((1280, 720, roundVideoCaptureFrameRate))
+            }
+        }
+        if frameRate != roundVideoCaptureFrameRate {
+            options.append((640, 480, frameRate))
+        }
+        options.append((640, 480, roundVideoCaptureFrameRate))
+        return options
+    }
+
+    /// Stabilization from the settings; `upstream` is Telegram's own choice for this format.
+    private func wgStabilizationMode(device: AVCaptureDevice, upstream: AVCaptureVideoStabilizationMode) -> AVCaptureVideoStabilizationMode {
+        switch self.wgRecording.stabilization {
+        case .standard:
+            return upstream
+        case .off:
+            return .off
+        case .cinematic:
+            if device.activeFormat.isVideoStabilizationModeSupported(.cinematic) {
+                return .cinematic
+            }
+            return upstream
+        }
+    }
+
+    private func wgProcessedSampleBuffer(_ sampleBuffer: CMSampleBuffer, position: Camera.Position) -> CMSampleBuffer {
+        guard let processor = self.wgFrameProcessor, position == self.positionValue.with({ $0 }), let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
+            return sampleBuffer
+        }
+        let quarterTurns: Int
+        switch self.recordingOrientation {
+        case .landscapeLeft:
+            quarterTurns = position == .front ? 0 : 2
+        case .landscapeRight:
+            quarterTurns = position == .front ? 2 : 0
+        case .portraitUpsideDown:
+            quarterTurns = 3
+        default:
+            quarterTurns = 1
+        }
+        let info = WGCameraFrameInfo(
+            facing: position == .front ? .front : .back,
+            timestamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer),
+            orientation: WGCameraFrameInfo.orientation(quarterTurns: quarterTurns, mirrored: position == .front)
+        )
+        guard let processed = processor.process(pixelBuffer, info: info) else {
+            return sampleBuffer
+        }
+        // One format description is reused while the buffers match it (no allocation per frame).
+        if let current = self.wgFormatDescription, CMVideoFormatDescriptionMatchesImageBuffer(current, imageBuffer: processed) {
+        } else {
+            var formatDescription: CMVideoFormatDescription?
+            guard CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: processed, formatDescriptionOut: &formatDescription) == noErr, let formatDescription else {
+                return sampleBuffer
+            }
+            self.wgFormatDescription = formatDescription
+        }
+        guard let formatDescription = self.wgFormatDescription else {
+            return sampleBuffer
+        }
+        var timing = CMSampleTimingInfo(
+            duration: CMSampleBufferGetDuration(sampleBuffer),
+            presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sampleBuffer),
+            decodeTimeStamp: CMSampleBufferGetDecodeTimeStamp(sampleBuffer)
+        )
+        var result: CMSampleBuffer?
+        guard CMSampleBufferCreateReadyWithImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: processed, formatDescription: formatDescription, sampleTiming: &timing, sampleBufferOut: &result) == noErr, let result else {
+            return sampleBuffer
+        }
+        return result
     }
 }
 
@@ -1143,6 +1385,10 @@ extension CameraNeo: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudi
         if !self.useMultiCam, !self.singleFramesEnabled {
             return
         }
+
+        // WRAITH: Wraithgram frame processor (masks): once per frame of the visible camera, the same
+        // processed frame goes to the recorder and to the live preview
+        let sampleBuffer = self.wgProcessedSampleBuffer(sampleBuffer, position: position)
 
         self.recorder?.appendVideoSampleBuffer(
             sampleBuffer,

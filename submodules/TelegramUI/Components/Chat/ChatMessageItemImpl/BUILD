@@ -5,13 +5,19 @@ swift_library(
     module_name = "ChatMessageItemImpl",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: online dot on authors’ avatars (W2-4)
+        "//Wraithgram/Features/Appearance:ChatMessageItemImplSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
     deps = [
         "//submodules/TelegramUI/Components/StaticGlassBackground",
         "//submodules/TelegramUI/Components/GlassBackgroundComponent",
+        # WRAITH: appearance snapshot, online dot (W2-4)
+        "//Wraithgram/Features/Appearance:WGAppearanceSettings",
+        "//submodules/PeerOnlineMarkerNode:PeerOnlineMarkerNode",
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
         "//submodules/SSignalKit/SwiftSignalKit",

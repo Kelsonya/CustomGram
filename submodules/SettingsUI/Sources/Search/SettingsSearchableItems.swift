@@ -59,6 +59,8 @@ enum SettingsSearchableItemIcon {
     case myProfile
     case gift
     case powerSaving
+    // WRAITH: Wraithgram rows in Telegram's settings search (WGSettingsSearchBridge.swift)
+    case wraithgram
 }
 
 public enum SettingsSearchableItemPresentation {
@@ -4472,6 +4474,9 @@ func settingsSearchableItems(
         
         let helpItems = helpSearchableItems(context: context)
         allItems.append(contentsOf: helpItems)
+        
+        // WRAITH: Wraithgram menu rows (WGSettingsSearchBridge.swift)
+        allItems.append(contentsOf: wgSettingsSearchableItems(context: context))
                 
         let deleteAccount = SettingsSearchableItem(
             id: "delete-account",

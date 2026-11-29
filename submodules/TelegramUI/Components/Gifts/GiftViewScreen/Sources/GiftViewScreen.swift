@@ -997,6 +997,9 @@ private final class GiftViewSheetContent: CombinedComponent {
             if arguments.converted || arguments.upgraded || arguments.refunded {
                 return false
             }
+            if wgGiftViewIsLocalGift(context: self.context, subject: self.subject) { // WRAITH: a local-only (fake) gift has no server copy to delete: the request would go out with its made-up id
+                return false
+            }
             if let reference = arguments.reference, case let .peer(peerId, _) = reference, peerId.namespace == Namespaces.Peer.CloudChannel {
                 if case let .channel(channel) = self.peerMap[peerId], channel.flags.contains(.isCreator) {
                     return true
@@ -2143,14 +2146,18 @@ private final class GiftViewSheetContent: CombinedComponent {
             let sourceView = rightItemView.menuSourceView
             
             guard let arguments = self.subject.arguments else {
+                // WRAITH: a gift without arguments: «…» holds only Wraithgram items (WGGiftViewHooks.menuItems)
+                let wgItems = wgGiftViewMenuItems(context: self.context, subject: self.subject, controller: controller)
+                if !wgItems.isEmpty { controller.presentInGlobalOverlay(makeContextController(presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(wgItems))), gesture: nil)) }
                 return
             }
             
             let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
             
             guard case let .unique(gift) = arguments.gift else {
+                var items: [ContextMenuItem] = []
                 if self.canDeleteGift {
-                    let items: [ContextMenuItem] = [
+                    items.append(
                         .action(ContextMenuActionItem(text: presentationData.strings.Gift_View_Context_Delete, textColor: .destructive, icon: { theme in
                             return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.contextMenu.destructiveColor)
                         }, action: { [weak self] c, _ in
@@ -2158,7 +2165,10 @@ private final class GiftViewSheetContent: CombinedComponent {
                             
                             self?.deleteGift()
                         }))
-                    ]
+                    )
+                }
+                items.append(contentsOf: wgGiftViewMenuItems(context: self.context, subject: self.subject, controller: controller)) // WRAITH: Wraithgram items (WGGiftViewHooks.menuItems)
+                if !items.isEmpty {
                     let contextController = makeContextController(presentationData: presentationData, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
                     controller.presentInGlobalOverlay(contextController)
                 }
@@ -2306,6 +2316,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     })))
                 }
                 
+                items.append(contentsOf: wgGiftViewMenuItems(context: self.context, subject: self.subject, controller: controller)) // WRAITH: Wraithgram items (WGGiftViewHooks.menuItems)
                 let contextController = makeContextController(presentationData: presentationData, source: .reference(GiftViewContextReferenceContentSource(controller: controller, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: nil)
                 controller.presentInGlobalOverlay(contextController)
             })
@@ -3314,7 +3325,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                 nameHidden = arguments.nameHidden
                 canGiftUpgrade = arguments.prepaidUpgradeHash != nil
                 
-                if case let .peerId(peerId) = uniqueGift?.owner, peerId == component.context.account.peerId {
+                if case let .peerId(peerId) = uniqueGift?.owner, peerId == component.context.account.peerId, !wgGiftViewIsLocalGift(context: component.context, subject: subject) { // WRAITH: a local-only (fake) gift gets no transfer / wear / sell (WGGiftViewHooks.isLocalGift)
                     isMyOwnedUniqueGift = true
                 }
                 
@@ -6195,7 +6206,7 @@ private final class GiftViewSheetContent: CombinedComponent {
             ))
             
             var rightControlItems: [GlassControlGroupComponent.Item] = []
-            if uniqueGift != nil && !showWearPreview && !isDismantled {
+            if (uniqueGift != nil || wgGiftViewHasMenu(context: component.context, subject: state.subject)) && !showWearPreview && !isDismantled { // WRAITH: «…» also for plain gifts with Wraithgram items (WGGiftViewHooks.menuItems)
                 if let _ = component.subject.arguments?.canCraftDate {
                     rightControlItems.append(GlassControlGroupComponent.Item(
                         id: AnyHashable("craft"),
@@ -6220,7 +6231,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     }
                 ))
             }
-            if uniqueGift == nil && !showUpgradePreview && state.canDeleteGift {
+            if uniqueGift == nil && !showUpgradePreview && state.canDeleteGift && !rightControlItems.contains(where: { $0.id == AnyHashable("more") }) { // WRAITH: one «…» when Wraithgram items already added it
                 rightControlItems.append(GlassControlGroupComponent.Item(
                     id: AnyHashable("more"),
                     content: .animation("anim_morewide"),

@@ -7,7 +7,10 @@ swift_library(
     module_name = "TelegramPresentationData",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: PresentationData transformer chain (WGThemeHooks)
+        "//Wraithgram/WGHooks:TelegramPresentationDataHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -24,6 +27,8 @@ swift_library(
         "//submodules/TinyThumbnail:TinyThumbnail",
         "//submodules/FastBlur:FastBlur",
         "//Telegram:PresentationStrings",
+        # WRAITH: hook points
+        "//Wraithgram/WGCore:WGCore",
     ],
     visibility = [
         "//visibility:public",

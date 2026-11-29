@@ -15,6 +15,9 @@ import TopMessageReactions
 import GlassBackgroundComponent
 import ComponentFlow
 import ComponentDisplayAdapters
+import WGCore // WRAITH: Wraithgram strings (W5-SG)
+import WGFeaturesShared // WRAITH: Swiftgram-parity settings (W5-SG)
+import WGExtrasHooks // WRAITH: Swiftgram-parity points (W5-SG)
 
 private final class ChatMessageSelectionInputPanelNodeViewForOverlayContent: UIView, ChatInputPanelViewForOverlayContent {
     var reactionContextNode: ReactionContextNode?
@@ -201,6 +204,9 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
     public var localTagsCaption: String = "" {
         didSet { self.localTagsButton.button.setTitle(self.localTagsCaption, for: .normal) }
     }
+    // WRAITH: «В Избранное» / «Переслать без автора» (WGExtrasPolicy.showsSelectionPanelButtons, WGExtrasUIHooks.selectionAction)
+    private let wgCloudButton = GlassButtonView()
+    private let wgForwardWithoutAuthorButton = GlassButtonView()
     
     private let reactionOverlayContainer: ChatMessageSelectionInputPanelNodeViewForOverlayContent
     
@@ -280,6 +286,7 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
         self.view.addSubview(self.tagButton)
         self.view.addSubview(self.tagEditButton)
         self.view.addSubview(self.localTagsButton)
+        self.wgSetupExtraButtons() // WRAITH: see the properties
         
         self.viewForOverlayContent = self.reactionOverlayContainer
         
@@ -596,7 +603,7 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
             tagButton = self.tagEditButton
         }
         
-        var buttons: [GlassButtonView]
+        var buttons: [GlassButtonView] // WRAITH: var — the extra buttons are inserted below
         if self.reportButton.isHidden {
             if let tagButton {
                 buttons = [
@@ -661,6 +668,8 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
             buttons.insert(self.localTagsButton, at: min(1, buttons.count))
         }
 
+        buttons = self.wgArrangeExtraButtons(buttons) // WRAITH: see the properties
+        
         let buttonSize = CGSize(width: 40.0, height: 40.0)
         
         let availableWidth = width - leftInset - rightInset
@@ -698,5 +707,70 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
     
     override public func minimalHeight(interfaceState: ChatPresentationInterfaceState, metrics: LayoutMetrics) -> CGFloat {
         return defaultHeight(metrics: metrics)
+    }
+}
+
+// WRAITH: the selection panel's extra buttons «В Избранное» / «Переслать без автора» (W5-SG). Off = the
+// buttons stay hidden and out of the row: upstream layout. The action itself is WGExtras' handler.
+extension ChatMessageSelectionInputPanelNode {
+    fileprivate func wgSetupExtraButtons() {
+        self.wgCloudButton.icon = "Chat/Context Menu/Fave"
+        self.wgCloudButton.isAccessibilityElement = true
+        self.wgCloudButton.accessibilityLabel = WGStrings.Extras.Selection.saveToCloud
+        self.wgCloudButton.isHidden = true
+        self.wgForwardWithoutAuthorButton.icon = "Chat/Input/Accessory Panels/ForwardSettingsIcon"
+        self.wgForwardWithoutAuthorButton.isAccessibilityElement = true
+        self.wgForwardWithoutAuthorButton.accessibilityLabel = WGStrings.Extras.Selection.forwardWithoutAuthor
+        self.wgForwardWithoutAuthorButton.isHidden = true
+        self.view.addSubview(self.wgCloudButton)
+        self.view.addSubview(self.wgForwardWithoutAuthorButton)
+        self.wgCloudButton.button.addTarget(self, action: #selector(self.wgCloudButtonPressed), for: .touchUpInside)
+        self.wgForwardWithoutAuthorButton.button.addTarget(self, action: #selector(self.wgForwardWithoutAuthorButtonPressed), for: .touchUpInside)
+    }
+
+    /// The row with the extra buttons right before «Переслать», enabled like it.
+    fileprivate func wgArrangeExtraButtons(_ buttons: [GlassButtonView]) -> [GlassButtonView] {
+        let isSecretChat = self.presentationInterfaceState?.renderedPeer?.peer is TelegramSecretChat
+        let isShown = WGExtrasPolicy.showsSelectionPanelButtons && !isSecretChat && !self.peerMedia
+        self.wgCloudButton.isHidden = !isShown
+        self.wgForwardWithoutAuthorButton.isHidden = !isShown
+        if !isShown {
+            return buttons
+        }
+        for button in [self.wgCloudButton, self.wgForwardWithoutAuthorButton] {
+            button.isEnabled = self.forwardButton.isEnabled
+            button.isImplicitlyDisabled = self.forwardButton.isImplicitlyDisabled
+        }
+        var result = buttons
+        // WRAITH: as in Swiftgram (W6-SGD), the two buttons take the place of «Пожаловаться», which stays in the
+        // message menu. Upstream decides its visibility again at the start of every layout pass.
+        self.reportButton.isHidden = true
+        result.removeAll(where: { $0 === self.reportButton })
+        let index = result.firstIndex(where: { $0 === self.forwardButton }) ?? result.count
+        result.insert(contentsOf: [self.wgCloudButton, self.wgForwardWithoutAuthorButton], at: index)
+        return result
+    }
+
+    @objc fileprivate func wgCloudButtonPressed() {
+        self.wgPerformExtraAction(.saveToCloud, sourceView: self.wgCloudButton)
+    }
+
+    @objc fileprivate func wgForwardWithoutAuthorButtonPressed() {
+        self.wgPerformExtraAction(.forwardWithoutAuthor, sourceView: self.wgForwardWithoutAuthorButton)
+    }
+
+    private func wgPerformExtraAction(_ action: WGExtrasSelectionAction, sourceView: UIView) {
+        if self.presentationInterfaceState?.renderedPeer?.peer is TelegramSecretChat {
+            return
+        }
+        if let actions = self.actions, actions.isCopyProtected {
+            self.interfaceInteraction?.displayCopyProtectionTip(sourceView, false)
+            return
+        }
+        guard let context = self.context, !self.selectedMessages.isEmpty, !self.forwardButton.isImplicitlyDisabled else {
+            return
+        }
+        WGExtrasUIHooks.performSelectionAction(action, context: context, messageIds: Array(self.selectedMessages))
+        self.interfaceInteraction?.cancelMessageSelection(.animated(duration: 0.4, curve: .spring))
     }
 }

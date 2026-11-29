@@ -11,6 +11,9 @@ swift_library(
     ],
     deps = [
         "//submodules/TelegramUI/Components/StaticGlassBackground",
+        # WRAITH: Wraithgram hook points
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/WGHooks:WGHooks",
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
         "//submodules/SSignalKit/SwiftSignalKit",

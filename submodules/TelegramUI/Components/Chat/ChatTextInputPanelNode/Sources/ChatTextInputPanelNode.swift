@@ -60,6 +60,7 @@ import ChatInputContextPanelNode
 import RasterizedCompositionComponent
 import RichTextEditorUIKit
 import RichTextEditorCore
+import WGHooks // WRAITH: input panel points
 
 /// The chat composer's inline custom-emoji view already exposes `dynamicColor` (forwarding to its backing
 /// `InlineStickerItemLayer`), so it satisfies the editor's emoji-view contract as-is. Declared here (the one
@@ -135,6 +136,17 @@ private func calculateTextFieldRealInsets(presentationInterfaceState: ChatPresen
         insets.right += actionControlsWidth - 10.0
     }
     return insets
+}
+
+// WRAITH: where the room asked through WGInputPanelHooks.sendButtonSlotWidth goes in a layout: before the
+// send button while the text is one line (the accessory buttons move left for it), next to the
+// article-editor button when that shows (the text keeps clear of it), or nowhere (the top-right corner of
+// the text area is free past one line)
+private enum WGSendSlotMode {
+    case none
+    case beforeSendButton
+    case beforeCornerButton
+    case textCorner
 }
 
 public enum ChatTextInputPanelPasteData {
@@ -326,6 +338,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     
     private var isUpdating: Bool = false
     private var validLayout: (CGFloat, CGFloat, CGFloat, CGFloat, UIEdgeInsets, CGFloat, CGFloat, LayoutMetrics, Bool, Bool, DeviceMetrics)?
+    private var wgBottomAccessoryHeight: CGFloat = 0.0 // WRAITH: the toolbar under the text field (WGInputBarHooks.bottomAccessory)
     private var leftMenuInset: CGFloat = 0.0
     private var rightSlowModeInset: CGFloat = 0.0
     private var currentTextInputBackgroundWidthOffset: CGFloat = 0.0
@@ -1550,7 +1563,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         return max(33.0, maxHeight - (textFieldInsets.top + textFieldInsets.bottom + self.textInputViewInternalInsets.top + self.textInputViewInternalInsets.bottom))
     }
     
-    private func calculateTextFieldMetrics(width: CGFloat, sendActionControlsWidth: CGFloat, maxHeight: CGFloat, metrics: LayoutMetrics, bottomInset: CGFloat, interfaceState: ChatPresentationInterfaceState) -> (accessoryButtonsWidth: CGFloat, textFieldHeight: CGFloat, isOverflow: Bool) {
+    private func calculateTextFieldMetrics(width: CGFloat, sendActionControlsWidth: CGFloat, maxHeight: CGFloat, metrics: LayoutMetrics, bottomInset: CGFloat, interfaceState: ChatPresentationInterfaceState) -> (accessoryButtonsWidth: CGFloat, textFieldHeight: CGFloat, isOverflow: Bool, wgSendSlot: (width: CGFloat, mode: WGSendSlotMode)) { // WRAITH: + the room before the send button (WGSendSlotMode)
         let maxHeight = max(maxHeight, 40.0)
         
         let textFieldInsets = self.textFieldInsets(metrics: metrics, bottomInset: bottomInset)
@@ -1578,6 +1591,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         if let presentationInterfaceState = self.presentationInterfaceState {
             textFieldMinHeight = calclulateTextFieldMinHeight(presentationInterfaceState, metrics: metrics)
         }
+        textFieldMinHeight += wgInputBarGeometry().heightPadding // WRAITH: input bar geometry (WGInputBarHooks.geometry)
         
         if let presentationInterfaceState = self.presentationInterfaceState {
             if self.isAgentLayout {
@@ -1602,15 +1616,31 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         var textFieldHeight: CGFloat
         var isOverflow = false
+        var wgSendSlot: (width: CGFloat, mode: WGSendSlotMode) = (0.0, .none) // WRAITH: see WGSendSlotMode
         if let richTextInputNode = self.richTextInputNode {
             let maxTextWidth = width - textFieldInsets.left - textFieldInsets.right - actualTextInputViewInternalInsets.left - actualTextInputViewInternalInsets.right
-            let measuredHeight = richTextInputNode.textHeightForWidth(maxTextWidth, rightInset: textInputViewRealInsets.right)
-            
-            let unboundTextFieldHeight = max(textFieldMinHeight, ceil(measuredHeight))
+            var measuredHeight = richTextInputNode.textHeightForWidth(maxTextWidth, rightInset: textInputViewRealInsets.right) // WRAITH: var (WGSendSlotMode)
             
             let maxNumberOfLines = max(1, min(12, (Int(fieldMaxHeight - 11.0) - 33) / 22))
             
             let updatedMaxHeight = (CGFloat(maxNumberOfLines) * (22.0 + 2.0) + 10.0)
+            
+            // WRAITH: room for a feature's mark (WGInputPanelHooks.sendButtonSlotWidth), only while the text row has the
+            // send button. One line or past one line is decided on the text without the room, so a layout never flips
+            // back: text that wraps only because of the room keeps it before the send button until it wraps without it.
+            let wgSlotWidth = (interfaceState.inputTextPanelState.mediaRecordingState == nil && !self.extendedSearchLayout && self.rightSlowModeInset.isZero && !richTextInputNode.inputContentIsEmpty) ? WGInputPanelHooks.sendButtonSlotWidth(panel: self, context: self.context) : 0.0
+            if wgSlotWidth > 0.0 {
+                let wgIsOneLine = measuredHeight < calclulateTextFieldMinHeight(interfaceState, metrics: metrics) + chatTextInputBaseFontSize(for: interfaceState.fontSize) * 0.6
+                // The article-editor button shows on a field at least 70 pt high (see `expandButton` below).
+                let wgShowsCornerButton = !wgIsOneLine && self.enableRichTextInput && self.isAIEnabled && min(max(textFieldMinHeight, ceil(measuredHeight)), updatedMaxHeight) >= 70.0
+                if wgIsOneLine || wgShowsCornerButton {
+                    measuredHeight = richTextInputNode.textHeightForWidth(maxTextWidth, rightInset: textInputViewRealInsets.right + wgSlotWidth)
+                    accessoryButtonsWidth += wgSlotWidth
+                }
+                wgSendSlot = (wgSlotWidth, wgIsOneLine ? .beforeSendButton : (wgShowsCornerButton ? .beforeCornerButton : .textCorner))
+            }
+            
+            let unboundTextFieldHeight = max(textFieldMinHeight, ceil(measuredHeight))
             
             textFieldHeight = max(textFieldMinHeight, unboundTextFieldHeight)
             isOverflow = textFieldHeight > updatedMaxHeight
@@ -1619,7 +1649,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             textFieldHeight = textFieldMinHeight
         }
         
-        return (accessoryButtonsWidth, textFieldHeight, isOverflow)
+        return (accessoryButtonsWidth, textFieldHeight, isOverflow, wgSendSlot) // WRAITH: see WGSendSlotMode
     }
     
     private func textFieldInsets(metrics: LayoutMetrics, bottomInset: CGFloat) -> UIEdgeInsets {
@@ -1893,6 +1923,9 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         var leftInset = leftInset
         var rightInset = rightInset
+        // WRAITH: input bar geometry (WGInputBarHooks.geometry): side margins, field height, lift, button offsets
+        let wgGeometry = wgInputBarGeometry()
+        leftInset += wgGeometry.leftMargin; rightInset += wgGeometry.rightMargin
         
         let compactBottomSideInset = self.compactBottomSideInset(bottomInset: bottomInset, deviceMetrics: deviceMetrics)
         leftInset += compactBottomSideInset
@@ -2868,7 +2901,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         }
         
         let baseWidth = width - leftInset - leftMenuInset - rightInset - rightSlowModeInset
-        let (accessoryButtonsWidth, textFieldHeight, isTextFieldOverflow) = self.calculateTextFieldMetrics(width: baseWidth, sendActionControlsWidth: sendActionButtonsSize.width, maxHeight: maxHeight, metrics: metrics, bottomInset: bottomInset, interfaceState: interfaceState)
+        let (accessoryButtonsWidth, textFieldHeight, isTextFieldOverflow, wgSendSlot) = self.calculateTextFieldMetrics(width: baseWidth, sendActionControlsWidth: sendActionButtonsSize.width, maxHeight: maxHeight, metrics: metrics, bottomInset: bottomInset, interfaceState: interfaceState) // WRAITH: + the room before the send button (WGSendSlotMode)
         var panelHeight = self.panelHeight(textFieldHeight: textFieldHeight, metrics: metrics, bottomInset: bottomInset)
         if displayBotStartButton {
             panelHeight += 27.0
@@ -2907,10 +2940,19 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         if additionalSideInsets.right > 0.0 {
             textFieldInsets.right += additionalSideInsets.right / 3.0
         }
+        // WRAITH: «Скрыть кнопку записи» (WGInputPanelHooks.hidesRecordButton): the field takes the record
+        // button's place, as in Swiftgram — unless the slot shows something else (the media input's expand
+        // button, the stop button of a streaming answer)
+        var wgRecordSlotIsEmpty = WGInputPanelHooks.hidesRecordButton(context: self.context) && !interfaceState.canStopIncomingStreamingMessage
+        if case .media = interfaceState.inputMode {
+            wgRecordSlotIsEmpty = false
+        }
         if inputHasText || self.extendedSearchLayout || hasMediaDraft || hasForward || hasSlowmodeButton || isEditingMedia {
         } else {
             if let customRightAction = self.customRightAction, case .empty = customRightAction {
                 textFieldInsets.right = 8.0
+            } else if wgRecordSlotIsEmpty && self.customRightAction == nil && self.customSecondaryRightAction == nil {
+                textFieldInsets.right = 8.0 // WRAITH: see wgRecordSlotIsEmpty
             } else if let starReactionButtonSize, let liveMicrophoneButtonSize {
                 textFieldInsets.right = 14.0 + starReactionButtonSize.width + 6.0 + liveMicrophoneButtonSize.width
             } else if let starReactionButtonSize {
@@ -3552,11 +3594,14 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         } else if hasSlowmodeButton {
         } else if inputHasText || hasMediaDraft || hasForward || isEditingMedia {
             nextButtonTopRight.x -= sendActionButtonsSize.width
+            if inputHasText, case .beforeSendButton = wgSendSlot.mode {
+                nextButtonTopRight.x -= wgSendSlot.width // WRAITH: the room before the send button (WGSendSlotMode)
+            }
         }
         for (item, button) in self.accessoryItemButtons.reversed() {
             let buttonSize = CGSize(width: button.buttonWidth, height: minimalInputHeight)
             button.updateLayout(item: item, size: buttonSize)
-            let buttonFrame = CGRect(origin: CGPoint(x: nextButtonTopRight.x - buttonSize.width, y: nextButtonTopRight.y + floor((minimalInputHeight - buttonSize.height) / 2.0)), size: buttonSize)
+            let buttonFrame = CGRect(origin: CGPoint(x: nextButtonTopRight.x - buttonSize.width, y: nextButtonTopRight.y + floor((minimalInputHeight - buttonSize.height) / 2.0)), size: buttonSize).offsetBy(dx: wgGeometry.accessoryOffset.x, dy: wgGeometry.accessoryOffset.y) // WRAITH: see wgGeometry
             if button.superview == nil {
                 self.textInputContainerBackgroundView.contentView.addSubview(button)
                 button.frame = buttonFrame.offsetBy(dx: -additionalOffset, dy: 0.0)
@@ -3735,7 +3780,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         // Recording, the row is collapsed and the mic stays at the container's right end, centred in what is left.
         let agentRowMidY = isRecording ? textInputContainerBackgroundFrame.midY : textInputContainerBackgroundFrame.maxY - self.agentToolbarHeight * 0.5
-        var mediaActionButtonsFrame = CGRect(origin: CGPoint(x: textInputContainerBackgroundFrame.maxX + 6.0, y: textInputContainerBackgroundFrame.maxY - mediaActionButtonsSize.height), size: mediaActionButtonsSize)
+        var mediaActionButtonsFrame = CGRect(origin: CGPoint(x: textInputContainerBackgroundFrame.maxX + 6.0, y: textInputContainerBackgroundFrame.maxY - mediaActionButtonsSize.height), size: mediaActionButtonsSize).offsetBy(dx: wgGeometry.sendOffset.x, dy: wgGeometry.sendOffset.y) // WRAITH: see wgGeometry
         let mediaActionButtonsHidden = inputHasText || self.extendedSearchLayout || hasMediaDraft || interfaceState.interfaceState.forwardMessageIds != nil || hasSlowmodeButton || isEditingMedia
         if isAgentLayout {
             mediaActionButtonsFrame.origin = CGPoint(x: textInputContainerBackgroundFrame.maxX - 25.0 - mediaActionButtonsSize.width * 0.5, y: floor(agentRowMidY - mediaActionButtonsSize.height * 0.5))
@@ -3798,7 +3843,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             transition.updateFrame(view: starReactionButtonView, frame: starReactionButtonFrame)
         }
         
-        var sendActionButtonsFrame = CGRect(origin: CGPoint(x: textInputContainerBackgroundFrame.maxX - sendActionButtonsSize.width, y: textInputContainerBackgroundFrame.maxY - sendActionButtonsSize.height), size: sendActionButtonsSize)
+        var sendActionButtonsFrame = CGRect(origin: CGPoint(x: textInputContainerBackgroundFrame.maxX - sendActionButtonsSize.width, y: textInputContainerBackgroundFrame.maxY - sendActionButtonsSize.height), size: sendActionButtonsSize).offsetBy(dx: wgGeometry.sendOffset.x, dy: wgGeometry.sendOffset.y) // WRAITH: see wgGeometry
         if isAgentLayout {
             // The capsule (inset 3pt in its node) keeps the same distance from the container's right and bottom edges.
             let sendEdgeInset: CGFloat = 6.0
@@ -3888,7 +3933,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             }
         }
 
-        let attachmentButtonFrame = CGRect(origin: CGPoint(x: attachmentButtonX, y: textInputFrame.maxY - attachmentPillHeight), size: CGSize(width: 40.0, height: attachmentPillHeight))
+        let attachmentButtonFrame = CGRect(origin: CGPoint(x: attachmentButtonX, y: textInputFrame.maxY - attachmentPillHeight), size: CGSize(width: 40.0, height: attachmentPillHeight)).offsetBy(dx: wgGeometry.attachOffset.x, dy: wgGeometry.attachOffset.y) // WRAITH: see wgGeometry
         attachmentButtonX += 40.0 + 6.0
         self.attachmentButtonBackground.update(size: attachmentButtonFrame.size, cornerRadius: 40.0 * 0.5, isDark: interfaceState.theme.overallDarkAppearance, tintColor: defaultGlassTintColor, isInteractive: true, transition: ComponentTransition(transition))
 
@@ -4231,11 +4276,43 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             let (container, anchorFrame) = self.overscrollIslandAnchor()
             overscrollIsland.updateAnchor(container: container, anchorFrame: anchorFrame)
         }
-
+        // WRAITH: geometry / decoration features adjust the laid-out panel (WGInputPanelHooks.didLayout)
+        WGInputPanelHooks.notifyDidLayout(panel: self, context: self.context, width: width, height: contentHeight, transition: transition, slot: self.wgResolvedSendSlot(wgSendSlot, inputHasText: inputHasText)) // WRAITH: + where the room before the send button went
+        WGInputPanelHooks.applyReturnKeyType(self.richTextInputNode?.inputView, context: self.context) // WRAITH: «Send» on the keyboard when Return sends (WGInputPanelHooks.sendOnReturn)
+        // WRAITH: the formatting toolbar under the text field, between it and the keyboard; part of the panel (WGInputBarHooks.bottomAccessory)
+        self.wgBottomAccessoryHeight = wgInputBarBottomAccessoryHeight(WGInputBarAccessoryRequest(hostView: self.view, contentFrame: CGRect(x: leftInset, y: 0.0, width: max(0.0, width - leftInset - rightInset), height: contentHeight), isFocused: self.isFocused && !displayBotStartButton, theme: interfaceState.theme, transition: transition, allowsQuoteAndSpoiler: interfaceState.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat)) // WRAITH: + no quote / spoiler in secret chats, as the Format menu
         if isAgentLayout {
-            return contentHeight + self.agentContainerExtraBottomInset
+            return contentHeight + self.agentContainerExtraBottomInset + self.wgBottomAccessoryHeight + wgGeometry.bottomOffset // WRAITH: the panel is lifted by the input bar geometry
         }
-        return contentHeight
+        return contentHeight + self.wgBottomAccessoryHeight + wgGeometry.bottomOffset // WRAITH: the panel is lifted by the input bar geometry
+    }
+    
+    // WRAITH: where the room of WGInputPanelHooks.sendButtonSlotWidth went in this layout, in the panel's coordinates
+    private func wgResolvedSendSlot(_ slot: (width: CGFloat, mode: WGSendSlotMode), inputHasText: Bool) -> WGInputPanelSlot {
+        guard inputHasText, slot.width > 0.0 else {
+            return .none
+        }
+        let textArea = self.textInputNodeClippingContainer.superview?.convert(self.textInputNodeClippingContainer.frame, to: self.view) ?? self.textInputNodeClippingContainer.frame
+        switch slot.mode {
+        case .none:
+            return .none
+        case .beforeSendButton:
+            // From glyph to glyph: the accessory icon sits 4 pt inside its button, the send circle 3 pt.
+            let sendFrame = self.sendActionButtons.view.convert(self.sendActionButtons.view.bounds, to: self.view)
+            var left = sendFrame.minX - 4.0 - slot.width
+            if let button = self.accessoryItemButtons.last?.1, let superview = button.superview {
+                left = superview.convert(button.frame, to: self.view).maxX - 4.0
+            }
+            return .beforeSendButton(CGRect(x: left, y: sendFrame.minY, width: max(0.0, sendFrame.minX + 3.0 - left), height: sendFrame.height))
+        case .beforeCornerButton:
+            if let expandButton = self.expandButton, expandButton.button.alpha > 0.0, let superview = expandButton.icon.superview {
+                let iconFrame = superview.convert(expandButton.icon.frame, to: self.view)
+                return .beforeCornerButton(CGRect(x: iconFrame.minX - 8.0 - slot.width, y: iconFrame.midY - 20.0, width: slot.width + 8.0, height: 40.0))
+            }
+            return .textCorner(textArea)
+        case .textCorner:
+            return .textCorner(textArea)
+        }
     }
     
     private func overscrollIslandAnchor() -> (container: UIView, anchorFrame: CGRect) {
@@ -4418,6 +4495,8 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             }
             self.interfaceInteraction?.updateInputLanguage({ _ in return self.richTextInputNode?.primaryLanguage })
             self.updateTextNodeText(animated: true)
+            // WRAITH: typing animation, counters (WGInputPanelHooks.textDidChange)
+            WGInputPanelHooks.notifyTextDidChange(panel: self, context: self.context)
         }
     }
     
@@ -4998,6 +5077,8 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         
         var hideMicButton = false
         var hideMicButtonBackground = false
+        // WRAITH: features may hide the record button (WGInputPanelHooks.hidesRecordButton)
+        if WGInputPanelHooks.hidesRecordButton(context: self.context) { hideMicButton = true }
         
         if self.customRightAction != nil {
             self.mediaActionButtons.isHidden = true
@@ -5202,14 +5283,15 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         if let (width, leftInset, rightInset, bottomInset, additionalSideInsets, maxHeight, _, metrics, _, _, deviceMetrics) = self.validLayout, let interfaceState = self.presentationInterfaceState {
             var leftInset = leftInset
             var rightInset = rightInset
+            leftInset += wgInputBarGeometry().leftMargin; rightInset += wgInputBarGeometry().rightMargin // WRAITH: input bar geometry, as in updateLayout
             let compactBottomSideInset = self.compactBottomSideInset(bottomInset: bottomInset, deviceMetrics: deviceMetrics)
             leftInset += compactBottomSideInset
             rightInset += compactBottomSideInset
             
             let baseWidth = width - leftInset - self.leftMenuInset - rightInset - self.rightSlowModeInset + self.currentTextInputBackgroundWidthOffset - additionalSideInsets.right
-            let (_, textFieldHeight, _) = self.calculateTextFieldMetrics(width: baseWidth, sendActionControlsWidth: self.sendActionButtons.bounds.width, maxHeight: maxHeight, metrics: metrics, bottomInset: bottomInset, interfaceState: interfaceState)
+            let (_, textFieldHeight, _, _) = self.calculateTextFieldMetrics(width: baseWidth, sendActionControlsWidth: self.sendActionButtons.bounds.width, maxHeight: maxHeight, metrics: metrics, bottomInset: bottomInset, interfaceState: interfaceState) // WRAITH: + the room before the send button (WGSendSlotMode)
             let panelHeight = self.panelHeight(textFieldHeight: textFieldHeight, metrics: metrics, bottomInset: bottomInset)
-            if !self.bounds.size.height.isEqual(to: panelHeight) {
+            if !self.bounds.size.height.isEqual(to: panelHeight + self.wgBottomAccessoryHeight + wgInputBarGeometry().bottomOffset) { // WRAITH: the lift of the input bar geometry and the toolbar under the field are part of the height
                 self.updateHeight(animated)
             } else {
                 if let richTextInputNode = self.richTextInputNode {
@@ -5252,6 +5334,8 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
                 }
             }
         }
+        // WRAITH: features may change what Return does (WGInputPanelHooks.sendOnReturn)
+        shouldSendMessage = WGInputPanelHooks.sendOnReturn(shouldSendMessage, modifierFlags: modifierFlags, context: self.context)
         if shouldSendMessage {
             self.sendButtonPressed()
             return false
@@ -5838,6 +5922,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     }
     
     public func chatInputTextNode(shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+        if text == "\n", WGInputPanelHooks.sendsOnScreenReturn(context: self.context) { return self.chatInputTextNodeShouldReturn(modifierFlags: []) } // WRAITH: Return of the on-screen keyboard sends (WGInputPanelHooks.sendOnReturn)
         guard let richTextInputNode = self.richTextInputNode, let context = self.context else {
             return false
         }

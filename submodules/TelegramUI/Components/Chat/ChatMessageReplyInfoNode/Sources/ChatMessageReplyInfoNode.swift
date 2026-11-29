@@ -19,6 +19,7 @@ import MessageInlineBlockBackgroundView
 import CheckNode
 import EmojiTextAttachmentView
 import ShimmerEffect
+import WGHooks // WRAITH: message decorations, capture protection
 
 public enum ChatMessageReplyInfoType {
     case bubble(incoming: Bool)
@@ -509,7 +510,13 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                 } else {
                     text = foldLineBreaks(message.text)
                     messageEntities = message.textEntitiesAttribute?.entities ?? []
+                    // WRAITH: the local text of the message and revealed spoilers here too (WGMessageDecorationHooks)
+                    var wgEntities: [MessageTextEntity]? = messageEntities
+                    WGMessageDecorationHooks.applyText(&text, entities: &wgEntities, message: message, context: arguments.context)
+                    messageEntities = wgEntities ?? []
                 }
+                // WRAITH: anti-spoiler in quotes (WGMessageDecorationHooks)
+                if WGMessageDecorationHooks.decoration(for: message, context: arguments.context).revealsSpoilers { messageEntities = messageEntities.filter { if case .Spoiler = $0.type { return false } else { return true } } }
 
                 // A rich message's translation is a page, not text to show in place of the quote.
                 if let translateToLanguage = arguments.associatedData.translateToLanguage, !text.isEmpty, arguments.quote?.quote.richText == nil {
@@ -539,11 +546,13 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                     messageText = NSAttributedString(string: text, font: textFont, textColor: textColor)
                 }
             } else if isText, let replyForward = arguments.replyForward, let quote = replyForward.quote {
+                // WRAITH: anti-spoiler (WGMessageDecorationHooks)
+                let wgRevealsSpoilers = WGMessageDecorationHooks.decoration(for: arguments.parentMessage, context: arguments.context).revealsSpoilers
                 let entities = quote.entities.filter { entity in
                     if case .Strikethrough = entity.type {
                         return true
                     } else if case .Spoiler = entity.type {
-                        return true
+                        return !wgRevealsSpoilers // WRAITH: anti-spoiler reveals the reply preview's spoilers (W2-3)
                     } else if case .CustomEmoji = entity.type {
                         return true
                     } else {
@@ -756,7 +765,8 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
             
             let hasSpoiler: Bool
             if let message = arguments.message {
-                hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute })
+                // WRAITH: anti-spoiler (WGMessageDecorationHooks)
+                hasSpoiler = message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) && !WGMessageDecorationHooks.decoration(for: message, context: arguments.context).revealsSpoilers
             } else {
                 hasSpoiler = false
             }
@@ -854,7 +864,9 @@ public class ChatMessageReplyInfoNode: ASDisplayNode {
                     node.imageNode = nil
                 }
                 if let message = arguments.message {
-                    node.imageNode?.captureProtected = !(((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenshots") as? Bool) ?? true) && ((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenRecording") as? Bool) ?? true)) && (arguments.associatedData.isCopyProtectionEnabled || message.isCopyProtected())
+                    // WRAITH: features may lift capture protection (WGChatScreenHooks.captureProtection)
+                    let baseCaptureProtected = !(((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenshots") as? Bool) ?? true) && ((JerkgramHotSettings.object(forKey: "jerkgram.ProtectedContent.AllowScreenRecording") as? Bool) ?? true)) && (arguments.associatedData.isCopyProtectionEnabled || message.isCopyProtected())
+                    node.imageNode?.captureProtected = WGChatScreenHooks.captureProtection(baseCaptureProtected, context: arguments.context, chatLocation: .peer(id: message.id.peerId))
                 }
                 
                 titleNode.frame = CGRect(origin: CGPoint(x: leftInset - textInsets.left - 2.0, y: spacing - textInsets.top + 1.0), size: titleLayout.size)

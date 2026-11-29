@@ -78,6 +78,7 @@ import ChatMessageGiftOfferBubbleContentNode
 import ChatMessageDisableCopyProtectionBubbleContentNode
 import ChatMessageGiveawayBubbleContentNode
 import ChatMessageJoinedChannelBubbleContentNode
+import WGHooks // WRAITH: message decorations
 import ChatMessageFactCheckBubbleContentNode
 import ChatMessageTransferBubbleContentNode
 import ChatMessageUnlockMediaNode
@@ -1453,6 +1454,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 if let summarizeButtonNode = strongSelf.summarizeButtonNode, summarizeButtonNode.frame.contains(point) {
                     return .fail
                 }
+                if wgBubbleTranslateButtonContains(strongSelf, point: point) { return .fail } // WRAITH: the quick translate button
                 
                 if let shareButtonNode = strongSelf.shareButtonNode, shareButtonNode.frame.contains(point) {
                     return .fail
@@ -1603,6 +1605,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         self.tapRecognizer = recognizer
         self.view.addGestureRecognizer(recognizer)
         self.view.isExclusiveTouch = true
+        wgInstallBubbleTripleTap(self) // WRAITH: triple tap on a message, only when a feature handles it (WGMessageGestureHooks.tap)
 
         let replyRecognizer = ChatSwipeToReplyRecognizer(target: self, action: #selector(self.swipeToReplyGesture(_:)))
         if let item = self.item {
@@ -2213,6 +2216,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             needsShareButton = false
         }
 
+        // WRAITH: features may give a bubble the full width without the side share button (WGMessageLayoutHooks.fullWidthBubble)
+        if WGMessageLayoutHooks.isFullWidthBubble(item.message, context: item.context) { allowFullWidth = true; needsShareButton = false }
         var tmpWidth: CGFloat
         if allowFullWidth {
             tmpWidth = baseWidth
@@ -2304,6 +2309,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             }
         }
         maximumContentWidth = max(0.0, maximumContentWidth)
+        // WRAITH: features may change the bubble width, e.g. wide channel posts (WGChatScreenHooks.bubbleMaxWidth)
+        maximumContentWidth = WGChatScreenHooks.bubbleMaxWidth(maximumContentWidth, message: item.message, context: item.context)
         
         var contentPropertiesAndPrepareLayouts: [(Message, Bool, ChatMessageEntryAttributes, BubbleItemAttributes, (_ item: ChatMessageBubbleContentItem, _ layoutConstants: ChatMessageItemLayoutConstants, _ preparePosition: ChatMessageBubblePreparePosition, _ messageSelection: Bool?, _ constrainedSize: CGSize, _ avatarInset: CGFloat) -> (ChatMessageBubbleContentProperties, CGSize?, CGFloat, (CGSize, ChatMessageBubbleContentPosition) -> (CGFloat, (CGFloat) -> (CGSize, (ListViewItemUpdateAnimation, Bool, ListViewItemApply?) -> Void))))] = []
         var addedContentNodes: [(Message, Bool, ChatMessageBubbleContentNode, Int?)]?
@@ -2466,6 +2473,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         if let forwardInfo = firstMessage.forwardInfo, forwardInfo.psaType != nil {
             inlineBotNameString = nil
         }
+        // WRAITH: features may hide "via @bot" (WGMessageDecorationHooks)
+        if WGMessageDecorationHooks.hidesViaBot(firstMessage, context: item.context) { inlineBotNameString = nil }
         
         var forwardInlineBotNameString: String?
         if !ignoreForward, !isInstantVideo, firstMessage.forwardInfo != nil {
@@ -6474,6 +6483,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         for contentNode in strongSelf.contentNodes {
             contentNode.alpha = ghostBaseDeletedBubbleAlpha
         }
+        // WRAITH: quick translate button beside the bubble (WGMessageDecorationHooks.translateButtonLanguage, SG-E2)
+        wgLayoutBubbleTranslateButton(strongSelf, item: item, backgroundFrame: backgroundFrame, incoming: incoming, shareButtonFrame: strongSelf.shareButtonNode?.frame, isHidden: isCurrentlyPlayingMedia || isSidePanelOpen, width: params.width)
 
         // Without bubbles the pressed message lifts on a card sized to its content, from the frames laid out above (spec
         // 5.9, 6.9). Round videos, torn strips and cards lift without their header.
@@ -6632,18 +6643,29 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     case let .optionalAction(f):
                         f()
                     case let .openContextMenu(openContextMenu):
+                        // WRAITH: the bubble's own action, run now or — while a feature waits for a triple tap — once no third tap came (WGMessageGestureHooks)
+                        let wgUpstreamAction: () -> Void = { [weak self] in
+                            guard let self else { return }
                         if canAddMessageReactions(message: EngineMessage(openContextMenu.tapMessage)) {
                             item.controllerInteraction.updateMessageReaction(openContextMenu.tapMessage, .default, false, nil)
                         } else {
                             item.controllerInteraction.openMessageContextMenu(openContextMenu.tapMessage, openContextMenu.selectAll, self, openContextMenu.subFrame, nil, nil)
                         }
+                        } // WRAITH: see wgUpstreamAction
+                        if case .doubleTap = gesture, wgBubbleHandleDoubleTap(self, item: item, message: openContextMenu.tapMessage, upstream: wgUpstreamAction) { break } // WRAITH: features may take the double tap (WGMessageGestureHooks.tap)
+                        wgUpstreamAction() // WRAITH: see wgUpstreamAction
                     }
                 } else if case .tap = gesture {
                     item.controllerInteraction.clickThroughMessage(self.view, location)
                 } else if case .doubleTap = gesture {
+                    // WRAITH: the quick reaction, run now or — while a feature waits for a triple tap — once no third tap came (WGMessageGestureHooks)
+                    let wgUpstreamAction: () -> Void = {
                     if canAddMessageReactions(message: EngineMessage(item.message)) {
                         item.controllerInteraction.updateMessageReaction(item.message, .default, false, nil)
                     }
+                    } // WRAITH: see wgUpstreamAction
+                    if wgBubbleHandleDoubleTap(self, item: item, message: item.message, upstream: wgUpstreamAction) { return } // WRAITH: features may take the double tap (WGMessageGestureHooks.tap)
+                    wgUpstreamAction() // WRAITH: see wgUpstreamAction
                 }
             }
         default:
@@ -7490,6 +7512,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         if let summarizeButtonNode = self.summarizeButtonNode, summarizeButtonNode.frame.contains(point) {
             return summarizeButtonNode.view.hitTest(self.view.convert(point, to: summarizeButtonNode.view), with: event)
         }
+        
+        if let wgResult = wgBubbleTranslateButtonHitTest(self, point: point, event: event) { return wgResult } // WRAITH: the quick translate button
         
         if let shareButtonNode = self.shareButtonNode, shareButtonNode.frame.contains(point) {
             return shareButtonNode.view.hitTest(self.view.convert(point, to: shareButtonNode.view), with: event)

@@ -14,6 +14,8 @@ import PremiumUI
 import ReactionSelectionNode
 import TopMessageReactions
 import ChatMessagePaymentAlertController
+import WGCore // WRAITH: Wraithgram strings
+import WGFeaturesShared // WRAITH: forward copies (W2-3)
 
 extension ChatControllerImpl {
     func forwardMessages(messageIds: [EngineMessage.Id], options: ChatInterfaceForwardOptionsState? = nil, resetCurrent: Bool = false) {
@@ -173,7 +175,7 @@ extension ChatControllerImpl {
                             return .forward(source: message.id, threadId: nil, grouping: .auto, attributes: attributes, correlationId: nil)
                         })
                         
-                        let commit: ([EnqueueMessage]) -> Void = { result in
+                        let wgCommitPrepared: ([EnqueueMessage]) -> Void = { result in // WRAITH: forward copies of protected messages (W2-3)
                             guard let strongSelf = self else {
                                 return
                             }
@@ -341,6 +343,8 @@ extension ChatControllerImpl {
                             })
                         }
                         
+                        // WRAITH: protected messages go as copies («Обход защиты от копирования», WGForwardCopy)
+                        let commit: ([EnqueueMessage]) -> Void = { result in wgCommitForwardBatch(self, result, sources: messages, hideNames: forwardOptions?.hideNames == true, hideCaptions: forwardOptions?.hideCaptions == true, commit: wgCommitPrepared) }
                         switch mode {
                         case .generic:
                             commit(result)
@@ -405,7 +409,9 @@ extension ChatControllerImpl {
                     }
                 }
                 
-                if case .peer(peerId) = strongSelf.chatLocation, strongSelf.parentController == nil, !isPinnedMessages {
+                // WRAITH: protected messages go as copies, sent at once (WGForwardCopy)
+                if peerId != accountPeerId, wgSendForwardCopiesIfNeeded(strongSelf, messages: messages, peerId: peerId, threadId: threadId, picker: strongController) {
+                } else if case .peer(peerId) = strongSelf.chatLocation, strongSelf.parentController == nil, !isPinnedMessages {
                     strongSelf.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withUpdatedForwardMessageIds(messages.map { $0.id }).withUpdatedForwardOptionsState(ChatInterfaceForwardOptionsState(hideNames: !hasNotOwnMessages || (options?.hideNames ?? false) , hideCaptions: options?.hideCaptions ?? false, unhideNamesOnCaptionChange: false)).withoutSelectionState() }).updatedSearch(nil) })
                     strongSelf.updateItemNodesSearchTextHighlightStates()
                     strongSelf.searchResultsController = nil
@@ -463,7 +469,8 @@ extension ChatControllerImpl {
                         }, additionalView: messages.count > 0 ? chatShareToSavedMessagesAdditionalView(strongSelf, reactionItems: reactionItems, correlationIds: correlationIds) : nil), in: .current)
                     })
                     
-                    let _ = (enqueueMessages(account: strongSelf.context.account, peerId: peerId, messages: mappedMessages)
+                    // WRAITH: protected messages go as copies (WGForwardCopy)
+                    let _ = (wgForwardCopies(strongSelf, mappedMessages, sources: messages) |> mapToSignal { enqueueMessages(account: strongSelf.context.account, peerId: peerId, messages: $0) }
                     |> deliverOnMainQueue).startStandalone(next: { messageIds in
                         if let strongSelf = self {
                             let signals: [Signal<Bool, NoError>] = messageIds.compactMap({ id -> Signal<Bool, NoError>? in
@@ -581,4 +588,59 @@ extension ChatControllerImpl {
             self.effectiveNavigationController?.pushViewController(controller)
         })
     }
+}
+
+// WRAITH: «Обход защиты от копирования» — forwards of protected messages become copies (WGForwardCopy).
+private func wgCommitForwardBatch(_ controller: ChatControllerImpl?, _ batch: [EnqueueMessage], sources: [EngineRawMessage], hideNames: Bool, hideCaptions: Bool, commit: @escaping ([EnqueueMessage]) -> Void) {
+    guard let controller, WGForwardCopy.needsCopy(sources) else {
+        commit(batch)
+        return
+    }
+    let _ = (wgForwardCopies(controller, batch, sources: sources, hideNames: hideNames, hideCaptions: hideCaptions)
+    |> deliverOnMainQueue).startStandalone(next: { converted in
+        commit(converted)
+    })
+}
+
+private func wgForwardCopies(_ controller: ChatControllerImpl, _ batch: [EnqueueMessage], sources: [EngineRawMessage], hideNames: Bool = false, hideCaptions: Bool = false) -> Signal<[EnqueueMessage], NoError> {
+    guard WGForwardCopy.needsCopy(sources) else {
+        return .single(batch)
+    }
+    let context = controller.context
+    return WGForwardCopy.convert(batch, sources: sources, account: context.account, hideNames: hideNames, hideCaptions: hideCaptions)
+    |> deliverOnMainQueue
+    |> map { [weak controller] result -> [EnqueueMessage] in
+        if result.skippedCount > 0 || result.failedCount > 0, let controller { // WRAITH: + failed downloads
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            var texts: [String] = [] // WRAITH: + copies whose media could not be downloaded (WGForwardCopy.Result.failedCount)
+            if result.skippedCount > 0 {
+                texts.append(WGStrings.Restrictions.Copy.unsupported(count: result.skippedCount))
+            }
+            if result.failedCount > 0 {
+                texts.append(WGStrings.Restrictions.Copy.failed(count: result.failedCount))
+            }
+            controller.present(textAlertController(context: context, title: WGStrings.Restrictions.Copy.unsupportedTitle, text: texts.joined(separator: "\n"), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+        }
+        return result.messages
+    }
+}
+
+private func wgSendForwardCopiesIfNeeded(_ controller: ChatControllerImpl, messages: [EngineRawMessage], peerId: EnginePeer.Id, threadId: Int64?, picker: ViewController) -> Bool {
+    guard WGForwardCopy.needsCopy(messages) else {
+        return false
+    }
+    let context = controller.context
+    let batch = messages.map { EnqueueMessage.forward(source: $0.id, threadId: threadId, grouping: .auto, attributes: [], correlationId: nil) }
+    let _ = (wgForwardCopies(controller, batch, sources: messages)
+    |> mapToSignal { enqueueMessages(account: context.account, peerId: peerId, messages: $0) }
+    |> deliverOnMainQueue).startStandalone(next: { [weak controller] _ in
+        guard let controller else {
+            return
+        }
+        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        controller.present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: WGStrings.Restrictions.Copy.sent, timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
+    })
+    controller.updateChatPresentationInterfaceState(animated: false, interactive: true, { $0.updatedInterfaceState({ $0.withoutSelectionState() }) })
+    picker.dismiss()
+    return true
 }

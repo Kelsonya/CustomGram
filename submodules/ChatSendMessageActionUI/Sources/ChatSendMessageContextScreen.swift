@@ -651,6 +651,11 @@ final class ChatSendMessageContextScreenComponent: Component {
                         }
                     )))
                 }
+                // WRAITH: Wraithgram items (translation to the chat's language, W2-3)
+                if !sendMessage.additionalItems.isEmpty {
+                    items.append(.separator)
+                    items.append(contentsOf: sendMessage.additionalItems)
+                }
             case .editMessage:
                 items.append(.action(ContextMenuActionItem(
                     id: AnyHashable("silent"),

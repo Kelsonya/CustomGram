@@ -484,6 +484,8 @@ public final class TabBarComponent: Component {
     public let axis: Axis
     /// Icons without labels, on either axis.
     public let isCompact: Bool
+    // WRAITH: tab bar organizer style — labels, wide bar, height (WGTabBarHooks); .upstream elsewhere
+    public let wgStyle: WGTabBarStyle
     /// A horizontal regular bar takes iOS 27's portrait tab bar layout (`tabBarSystemItemsLayout`); without it, its
     /// items share the available width (`tabBarItemsLayout`), as where iOS would switch to its wide bar.
     public let usesSystemLayout: Bool
@@ -499,8 +501,10 @@ public final class TabBarComponent: Component {
         outerInsets: UIEdgeInsets,
         axis: Axis,
         isCompact: Bool,
-        usesSystemLayout: Bool = true
+        usesSystemLayout: Bool = true,
+        wgStyle: WGTabBarStyle = .upstream // WRAITH: see the property
     ) {
+        self.wgStyle = wgStyle // WRAITH: see the property
         self.theme = theme
         self.tintSelectedItem = tintSelectedItem
         self.isLiftedStateEnabled = isLiftedStateEnabled
@@ -546,6 +550,9 @@ public final class TabBarComponent: Component {
             return false
         }
         if lhs.usesSystemLayout != rhs.usesSystemLayout {
+            return false
+        }
+        if lhs.wgStyle != rhs.wgStyle { // WRAITH: see the property
             return false
         }
         return true
@@ -869,8 +876,8 @@ public final class TabBarComponent: Component {
         func update(component: TabBarComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
             let innerInset: CGFloat = 4.0
             let isSystemLayout = component.axis == .horizontal && !component.isCompact && component.usesSystemLayout
-            let availableSize = CGSize(width: isSystemLayout ? availableSize.width : min(500.0, availableSize.width), height: availableSize.height)
-
+            let isWideBar = component.axis == .horizontal && (isSystemLayout || component.wgStyle.isWide)
+            let availableSize = component.axis == .vertical ? CGSize(width: min(500.0, availableSize.width), height: availableSize.height) : CGSize(width: wgTabBarAvailableWidth(isWideBar ? availableSize.width : min(500.0, availableSize.width), style: component.wgStyle, itemCount: component.items.count, hasSearch: component.search != nil, isSearchActive: component.search?.isActive == true, searchButtonWidth: 48.0 + innerInset * 2.0), height: availableSize.height) // WRAITH: wide tab bar; a narrow one fits its tabs (WGTabBarStyle.fitsItems); the vertical bar is Telegram's
             let previousComponent = self.component
             // A new axis or mode is applied without animation, so the capsule does not morph through
             // intermediate shapes.
@@ -895,7 +902,7 @@ public final class TabBarComponent: Component {
             } else if component.isCompact {
                 barHeight = tabBarCompactBarThickness
             } else {
-                barHeight = 56.0 + innerInset * 2.0
+                barHeight = component.wgStyle.baseItemHeight + component.wgStyle.heightOffset + innerInset * 2.0 // WRAITH: tab bar height
             }
 
             // Each item's title width at the unselected font, as `-[_UITabButton sizeThatFits:]` measures it.
@@ -923,10 +930,11 @@ public final class TabBarComponent: Component {
                         isSelected: false,
                         tintSelectedItem: true,
                         isSystemLayout: isSystemLayout,
-                        isUnconstrained: true
+                        isUnconstrained: true,
+                        wgStyle: component.wgStyle // WRAITH: tab bar style
                     )),
                     environment: {},
-                    containerSize: CGSize(width: 200.0, height: 56.0)
+                    containerSize: CGSize(width: 200.0, height: component.wgStyle.baseItemHeight) // WRAITH: compact without labels
                 )
                 titleWidths.append(itemSize.width)
             }
@@ -939,7 +947,7 @@ public final class TabBarComponent: Component {
             if isSystemLayout {
                 itemsLayout = tabBarSystemItemsLayout(fittedItemWidths: titleWidths, availableLength: availableLength, hasAccessory: search != nil)
             } else {
-                itemsLayout = tabBarItemsLayout(axis: component.axis, isCompact: component.isCompact, unboundItemWidths: titleWidths.map { $0 + 10.0 * 2.0 }, availableLength: availableLength)
+                itemsLayout = wgTabBarItemsLayout(tabBarItemsLayout(axis: component.axis, isCompact: component.isCompact, unboundItemWidths: titleWidths.map { $0 + 10.0 * 2.0 }, availableLength: availableLength), style: component.wgStyle, axis: component.axis, isCompact: component.isCompact) // WRAITH: tab height of the organizer style
             }
             let tabsSize = itemsLayout.size
 
@@ -986,7 +994,8 @@ public final class TabBarComponent: Component {
                         isSelected: false,
                         tintSelectedItem: component.tintSelectedItem,
                         isSystemLayout: isSystemLayout,
-                        isUnconstrained: false
+                        isUnconstrained: false,
+                        wgStyle: component.wgStyle // WRAITH: tab bar style
                     )),
                     environment: {},
                     containerSize: itemSize
@@ -1001,7 +1010,8 @@ public final class TabBarComponent: Component {
                         isSelected: true,
                         tintSelectedItem: component.tintSelectedItem,
                         isSystemLayout: isSystemLayout,
-                        isUnconstrained: false
+                        isUnconstrained: false,
+                        wgStyle: component.wgStyle // WRAITH: tab bar style
                     )),
                     environment: {},
                     containerSize: itemSize
@@ -1175,8 +1185,10 @@ private final class ItemComponent: Component {
     let isSystemLayout: Bool
     /// Measures the title alone: its width at the unselected font is the item's size.
     let isUnconstrained: Bool
+    let wgStyle: WGTabBarStyle // WRAITH: tab bar style (labels, hidden titles)
     
-    init(item: TabBarComponent.Item, theme: PresentationTheme, isSearchActive: Bool, showsTitle: Bool, isSelected: Bool, tintSelectedItem: Bool, isSystemLayout: Bool, isUnconstrained: Bool) {
+    init(item: TabBarComponent.Item, theme: PresentationTheme, isSearchActive: Bool, showsTitle: Bool, isSelected: Bool, tintSelectedItem: Bool, isSystemLayout: Bool, isUnconstrained: Bool, wgStyle: WGTabBarStyle = .upstream) {
+        self.wgStyle = wgStyle // WRAITH: see the property
         self.item = item
         self.theme = theme
         self.isSearchActive = isSearchActive
@@ -1210,6 +1222,9 @@ private final class ItemComponent: Component {
             return false
         }
         if lhs.isUnconstrained != rhs.isUnconstrained {
+            return false
+        }
+        if lhs.wgStyle != rhs.wgStyle { // WRAITH: see the property
             return false
         }
         return true
@@ -1350,7 +1365,7 @@ private final class ItemComponent: Component {
 
             switch component.item.content {
             case let .tabBarItem(tabBarItem):
-                title = tabBarItem.title ?? " "
+                title = (component.wgStyle == .upstream ? tabBarItem.title : wgTabBarItemTitle(tabBarItem)) ?? " " // WRAITH: own tab labels (WGTabBarHooks.itemTitle)
                 badgeValue = tabBarItem.badgeValue
 
                 if let animationName = tabBarItem.animationName {
@@ -1386,7 +1401,7 @@ private final class ItemComponent: Component {
                         environment: {},
                         containerSize: CGSize(width: floor(48.0 * animationScale), height: floor(48.0 * animationScale))
                     )
-                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: -4.0, height: iconSize.height)), size: iconSize).offsetBy(dx: tabBarItem.animationOffset.x, dy: tabBarItem.animationOffset.y)
+                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: iconY(regular: -4.0, height: iconSize.height) + wgTabBarIconShift(component, availableHeight: availableSize.height)), size: iconSize).offsetBy(dx: tabBarItem.animationOffset.x, dy: tabBarItem.animationOffset.y) // WRAITH: hidden labels / height
                     iconMaxX = iconFrame.midX + animationIconHalfWidth
                     if let animationIconView = animationIcon.view {
                         if animationIconView.superview == nil {
@@ -1425,7 +1440,7 @@ private final class ItemComponent: Component {
                         environment: {},
                         containerSize: CGSize(width: 100.0, height: 100.0)
                     )
-                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: imageIconY(regular: 3.0, height: iconSize.height)), size: iconSize)
+                    let iconFrame = CGRect(origin: CGPoint(x: floor((availableSize.width - iconSize.width) * 0.5), y: imageIconY(regular: 3.0, height: iconSize.height) + wgTabBarIconShift(component, availableHeight: availableSize.height)), size: iconSize) // WRAITH: hidden labels / height
                     iconMaxX = iconFrame.maxX
                     if let imageIconView = imageIcon.view {
                         if imageIconView.superview == nil {
@@ -1544,7 +1559,7 @@ private final class ItemComponent: Component {
                     self.contextContainerView.contentView.addSubview(titleView)
                 }
                 titleView.frame = titleFrame
-                alphaTransition.setAlpha(view: titleView, alpha: (component.isSearchActive || !component.showsTitle) ? 0.0 : 1.0)
+                alphaTransition.setAlpha(view: titleView, alpha: (component.isSearchActive || !component.showsTitle || component.wgStyle.hidesTitles) ? 0.0 : 1.0) // WRAITH: hidden labels
             }
 
             if let badgeText = badgeValue, !badgeText.isEmpty {
@@ -1560,7 +1575,7 @@ private final class ItemComponent: Component {
                 }
                 let badgeSize = badge.update(text: badgeText, isDark: component.theme.overallDarkAppearance)
                 // `_UIBarBadgeView` hangs 5pt into the icon's right edge, 2pt below the item's top.
-                let badgeFrame = CGRect(origin: CGPoint(x: iconMaxX - 5.0, y: 2.0 + badgeOffsetY), size: badgeSize)
+                let badgeFrame = CGRect(origin: CGPoint(x: iconMaxX - 5.0, y: 2.0 + badgeOffsetY + wgTabBarBadgeShift(component, availableHeight: availableSize.height)), size: badgeSize) // WRAITH: the badge follows its icon (hidden labels / height)
                 badgeTransition.setFrame(view: badge, frame: badgeFrame)
                 alphaTransition.setAlpha(view: badge, alpha: component.isSearchActive ? 0.0 : 1.0)
             } else if let badge = self.badge {
@@ -1587,4 +1602,35 @@ private final class ItemComponent: Component {
     func update(view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
         return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
     }
+}
+
+// WRAITH: the unread badge moves with a tab's icon (custom items keep Telegram's icon place, and their badge too).
+private func wgTabBarBadgeShift(_ component: ItemComponent, availableHeight: CGFloat) -> CGFloat {
+    if case .tabBarItem = component.item.content {
+        return wgTabBarIconShift(component, availableHeight: availableHeight)
+    }
+    return 0.0
+}
+
+// WRAITH: vertical shift of a tab icon, kept in the middle of a taller item. Telegram's icon places
+// already center it in the compact 40 pt tab without labels (Swiftgram's places, unshifted). An item
+// without a title (Telegram's own compact bar) is centered by `iconY` already.
+private func wgTabBarIconShift(_ component: ItemComponent, availableHeight: CGFloat) -> CGFloat {
+    if component.wgStyle == .upstream || !component.showsTitle {
+        return 0.0
+    }
+    return floor(max(0.0, availableHeight - component.wgStyle.baseItemHeight) * 0.5)
+}
+
+// WRAITH: the horizontal bar's tabs at the organizer style's height — 40 pt without labels (Swiftgram's compact
+// bar), plus «Высота панели». Telegram's own compact and vertical bars keep their thickness.
+private func wgTabBarItemsLayout(_ layout: TabBarItemsLayout, style: WGTabBarStyle, axis: TabBarAxis, isCompact: Bool) -> TabBarItemsLayout {
+    if style == .upstream || axis != .horizontal {
+        return layout
+    }
+    let thickness = (isCompact ? tabBarCompactItemThickness : style.baseItemHeight) + style.heightOffset
+    var result = layout
+    result.itemFrames = layout.itemFrames.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: thickness) }
+    result.size.height = thickness + tabBarInnerInset * 2.0
+    return result
 }

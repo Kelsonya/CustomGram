@@ -518,6 +518,8 @@ private func sendUploadedMessageContent(
             if uniqueId == 0 {
                 uniqueId = Int64.random(in: Int64.min ... Int64.max)
             }
+            // WRAITH: the send delay applies to the standalone senders too (WGOutgoingHooks.sendDelay)
+            if scheduleTime == nil, let wgScheduleTime = wgStandaloneSendDelay(accountPeerId: accountPeerId, peerId: peerId, peer: peer, attributes: attributes, serverTime: network.globalTime) { flags |= Int32(1 << 10); scheduleTime = wgScheduleTime }
             
             if case .forward = content.content {
             } else {
@@ -697,6 +699,8 @@ private func sendUploadedMessageContent(
                     return .complete()
                 case let .result(result):
                     stateManager.addUpdates(result)
+                    // WRAITH: observers of standalone sends, e.g. «offline» after a send (WGOutgoingHooks.didSendStandalone)
+                    wgStandaloneMessageDidSend(accountPeerId: accountPeerId, peerId: peerId, isScheduled: scheduleTime != nil)
                     return .complete()
                 }
             }
@@ -825,6 +829,8 @@ private func sendMessageContent(account: Account, peerId: PeerId, attributes: [M
             if let _ = messageEntities {
                 flags |= Int32(1 << 3)
             }
+            // WRAITH: the send delay applies to Siri too (WGOutgoingHooks.sendDelay)
+            if scheduleTime == nil, let wgScheduleTime = wgStandaloneSendDelay(accountPeerId: account.peerId, peerId: peerId, peer: peer, attributes: attributes, serverTime: account.network.globalTime) { flags |= Int32(1 << 10); scheduleTime = wgScheduleTime }
             
             var sendAsInputPeer: Api.InputPeer?
             if let sendAsPeerId = sendAsPeerId, let sendAsPeer = transaction.getPeer(sendAsPeerId), let inputPeer = apiInputPeerOrSelf(sendAsPeer, accountPeerId: account.peerId) {
@@ -888,6 +894,8 @@ private func sendMessageContent(account: Account, peerId: PeerId, attributes: [M
             
             return sendMessageRequest
             |> mapToSignal { result -> Signal<Void, StandaloneSendMessageError> in
+                // WRAITH: observers of standalone sends (WGOutgoingHooks.didSendStandalone)
+                wgStandaloneMessageDidSend(accountPeerId: account.peerId, peerId: peerId, isScheduled: scheduleTime != nil)
                 return .complete()
             }
         } else {

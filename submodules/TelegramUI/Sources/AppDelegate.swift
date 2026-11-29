@@ -59,6 +59,12 @@ import MTProtoRustEngine
 import AlertComponent
 #endif
 
+#if canImport(AppCenter)
+import AppCenter
+import AppCenterCrashes
+#endif
+import WGHooks // WRAITH: launch and lifecycle points
+
 private func jerkgramResolvedApplicationGroupIdentifier(
     fallback: String
 ) -> String {
@@ -755,7 +761,7 @@ final class JerkgramMemorySampler {
         
         let baseAppBundleId = Bundle.main.bundleIdentifier!
         
-        let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: "group.\(baseAppBundleId)")
+        let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: BuildConfig.appGroupName(baseAppBundleId: baseAppBundleId)) // WRAITH: app group of a re-signed app (BuildConfig.h)
 BuildConfig.jerkgramRecordExtensionDiagnostic(
     process: "app",
     stage: "profile",
@@ -1016,8 +1022,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
         let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "unknown"
         
         let baseAppBundleId = Bundle.main.bundleIdentifier!
-        
-        let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: "group.\(baseAppBundleId)")
+        // WRAITH: the app group of a re-signed app and the passcode keychain group that goes with it (BuildConfig.h)
+        let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: BuildConfig.appGroupName(baseAppBundleId: baseAppBundleId))
 BuildConfig.jerkgramRecordExtensionDiagnostic(
     process: "app",
     stage: "profile",
@@ -1026,9 +1032,9 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
     detail: "selected app-group identifier"
 )
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
-            BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
+            BuildConfig.passcodePrivateAccessGroup(baseAppBundleId: baseAppBundleId)
         })
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let maybeAppGroupUrl = BuildConfig.appGroupContainerURL(appGroupName: appGroupName, baseAppBundleId: baseAppBundleId) ?? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) // WRAITH: re-signed clients sharing one group keep their data apart (BuildConfig.h)
 BuildConfig.jerkgramRecordExtensionDiagnostic(
     process: "app",
     stage: "container",
@@ -1162,6 +1168,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
             self.mainWindow?.presentNative(UIAlertController(title: nil, message: "Error 2", preferredStyle: .alert))
             return true
         }
+        // WRAITH: Wraithgram core and feature modules, before the AccountManager and the accounts (FOUNDATION_SPEC §2)
+        wgApplicationDidLaunch(appGroupPath: appGroupUrl.path)
         
         var isDebugConfiguration = false
         #if DEBUG
@@ -1478,6 +1486,9 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
                 icons.append(PresentationAppIcon(name: "PremiumTurbo", imageName: "PremiumTurbo", isPremium: true))
                 icons.append(PresentationAppIcon(name: "PremiumBlack", imageName: "PremiumBlack", isPremium: true))
                 
+                // WRAITH: client branding — only Wraithgram's icon; Telegram's icons are not shipped (owner, 2026-10-27, 2026-10-28)
+                // CUSTOMGRAM: merge — Jerkgram's icons stay the selectable alternates; Wraithgram's primary icon
+                // (WraithgramPrimaryAppIcon) is still the app icon supplied by Telegram/BUILD.
                 return icons
             } else {
                 return []
@@ -1532,6 +1543,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
     detail: "account metadata owner initialized"
 )
         self.accountManager = accountManager
+        // WRAITH: Wraithgram's own requests follow the user's SOCKS5 proxy (WGNetwork, W1-1 bridge)
+        wgCoreAttachProxySettings(accountManager: accountManager)
 
         telegramUIDeclareEncodables()
         initializeAccountManagement()
@@ -2508,6 +2521,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
     }
 
     func handleWillResignActive() {
+        // WRAITH: foreground tasks stop, settings are flushed, lifecycle observers (WGLifecycleHooks)
+        wgApplicationWillResignActive()
         self.isActiveValue = false
         self.isActivePromise.set(false)
         self.clearNotificationsManager?.commitNow()
@@ -2536,6 +2551,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
 
     func handleDidEnterBackground() {
         JerkgramTelemetry.shared.applicationDidEnterBackground()
+        // WRAITH: lifecycle observers, e.g. chat lock (WGLifecycleHooks)
+        wgApplicationDidEnterBackground()
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> deliverOnMainQueue).start(next: { sharedApplicationContext in
@@ -2616,6 +2633,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
 
     func handleDidBecomeActive() {
         JerkgramTelemetry.shared.applicationDidBecomeActive()
+        // WRAITH: throttled foreground tasks and lifecycle observers (WGForegroundTaskScheduler, WGLifecycleHooks)
+        wgApplicationDidBecomeActive()
         self.isInForegroundValue = true
         self.isInForegroundPromise.set(true)
         self.isActiveValue = true
@@ -3190,6 +3209,8 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
             if let authContext = authContext, let confirmationCode = parseConfirmationCodeUrl(sharedContext: sharedContext, url: url) {
                 authContext.rootController.applyConfirmationCode(confirmationCode)
             } else if let context = context {
+                // WRAITH: wraithgram:// and wg:// links, features first (WGLifecycleHooks.openURL)
+                if WGLifecycleHooks.handleURL(url, context: context.context, navigationController: context.rootController) { return }
                 if (WalletContext.isTonConnectUrl(url.absoluteString) || url.scheme?.lowercased() == "ton"), !WalletConfiguration.with(appConfiguration: context.context.currentAppConfiguration.with { $0 }).isAvailable {
                     self.presentWalletUnavailable(in: context)
                 } else if WalletContext.isTonConnectUrl(url.absoluteString) {

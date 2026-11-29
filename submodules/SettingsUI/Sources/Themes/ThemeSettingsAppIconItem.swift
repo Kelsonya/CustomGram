@@ -9,6 +9,7 @@ import TelegramPresentationData
 import ItemListUI
 import PresentationDataUtils
 import AppBundle
+import WGCore // WRAITH: names of Wraithgram's app icons
 
 // Jerkgram capability: App Icons only; never changes account Premium status.
 enum JerkgramAppIconAccess {
@@ -450,6 +451,8 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
                                     name = item.strings.Appearance_AppIconBlack
                                 case "PremiumTurbo":
                                     name = item.strings.Appearance_AppIconTurbo
+                                case "Wraith": // WRAITH: Wraithgram's app icon
+                                    name = WGStrings.Interface.Menu.wraithIconName
                                 default:
                                     name = icon.name
                             }

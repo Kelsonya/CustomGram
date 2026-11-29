@@ -15,6 +15,13 @@ swift_library(
         "//third-party/ZipArchive:ZipArchive",
         "//submodules/JerkgramCore:JerkgramCore",
         "//submodules/BuildConfig:BuildConfig",
+        # WRAITH: Wraithgram menu (search bridge, W1-3)
+        "//Wraithgram/WGSettingsUI:WGSettingsUI",
+        # WRAITH: imported directly by SettingsUI files the features own (W2-3 translation, W2-5 icon names)
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
+        # WRAITH: the own number as features show it on the change-number screen (W3-5)
+        "//Wraithgram/WGHooks:WGHooks",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",

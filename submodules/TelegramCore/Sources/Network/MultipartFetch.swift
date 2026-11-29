@@ -358,6 +358,7 @@ private enum MultipartFetchSource {
                                     } else if error.errorDescription == "WEBFILE_NOT_AVAILABLE" {
                                         return .webfileNotAvailable
                                     }
+                                    Logger.shared.log("MultipartFetch", "\(resource.id.stringRepresentation) getFile error \(error.errorCode) \(error.errorDescription ?? ""), the part is dropped") // WRAITH: a refused download only spins forever; the log names the server's answer
                                     return .generic
                                 }
                                 |> mapToSignal { result, info -> Signal<(Data, NetworkResponseInfo), MultipartFetchDownloadError> in
@@ -584,8 +585,9 @@ private final class MultipartFetchManager {
                 self.defaultPartSize = 16 * 1024
                 self.parallelParts = 4 * 4
             } else {
-                self.defaultPartSize = 512 * 1024
-                self.parallelParts = 8
+                // WRAITH: features may tune download parts for large files (WGNetworkHooks.downloadParameters)
+                self.defaultPartSize = wgDownloadPartSize(512 * 1024, fileSize: size)
+                self.parallelParts = wgDownloadPendingParts(8, fileSize: size)
             }
         } else {
             self.parallelParts = 1
@@ -943,7 +945,8 @@ private final class MultipartFetchManager {
                                         }
                                         strongSelf.checkState()
                                     }
-                                }, error: { _ in
+                                }, error: { error in
+                                    Logger.shared.log("MultipartFetch", "\(self?.resource.id.stringRepresentation ?? "") reference revalidation failed: \(error), the download stops") // WRAITH: a failed revalidation only spins forever; the log says so
                                 }))
                             } else {
                                 Logger.shared.log("MultipartFetch", "reference invalidation requested, but no valid reference given")

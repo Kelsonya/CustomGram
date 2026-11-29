@@ -14,6 +14,7 @@ import AppBundle
 import TooltipUI
 import CallScreen
 import ContextUI
+import WGCallsMediaHooks // WRAITH: rating sheet (WGCallsMediaHooks.suppressRating)
 
 protocol CallControllerNodeProtocol: AnyObject {
     var isMuted: Bool { get set }
@@ -304,6 +305,7 @@ public final class CallController: ViewController {
         }
         
         self.controllerNode.presentCallRating = { [weak self] callId, isVideo in
+            if WGCallsMediaHooks.shouldSuppressRating() { return } // WRAITH: «don't ask to rate calls» (WGCallsMediaHooks.suppressRating)
             if let strongSelf = self, !strongSelf.presentedCallRating {
                 strongSelf.presentedCallRating = true
                 

@@ -345,8 +345,8 @@ public func chatListFilterPresetListController(context: AccountContext, mode: Ch
     var latestSnapshot: JerkgramChatListFilterSnapshot?
     var reorderProposal: JerkgramChatListFilterProposal?
     var reorderSessionStarted = false
-    let filtersWithCountsSignal = presentationSnapshot.get()
-    |> map { $0.filters }
+    let filtersWithCountsSignal = wgChatListFolders(presentationSnapshot.get()
+    |> map { $0.filters }, context: context) // WRAITH: features may hide folders, e.g. a locked secret folder (WGChatListHooks.folders)
     |> distinctUntilChanged
     |> mapToSignal { filters -> Signal<[(ChatListFilter, Int)], NoError> in
         return .single(filters.map { filter -> (ChatListFilter, Int) in

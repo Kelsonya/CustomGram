@@ -252,6 +252,8 @@ private var declaredEncodables: Void = {
     declareEncodable(ScheduledRepeatAttribute.self, f: { ScheduledRepeatAttribute(decoder: $0) })
     declareEncodable(SummarizationMessageAttribute.self, f: { SummarizationMessageAttribute(decoder: $0) })
     declareEncodable(GuestChatMessageAttribute.self, f: { GuestChatMessageAttribute(decoder: $0) })
+    // WRAITH: features declare their own attributes before any Postbox opens (WGMessageAttributeHooks)
+    wgDeclareFeatureEncodables()
     return
 }()
 
@@ -270,7 +272,11 @@ public func performAppGroupUpgrades(appGroupPath: String, rootPath: String) {
         if let items = FileManager.default.enumerator(at: URL(fileURLWithPath: appGroupPath), includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants], errorHandler: nil) {
             let allowedDirectories: [String] = [
                 "telegram-data",
-                "Library"
+                "Library",
+                // WRAITH: WGCore keeps settings and the extension inbox in <appGroup>/wraithgram; before the
+                // rename it was <appGroup>/ghostgram, which WGCore.bootstrap moves (it must survive until then)
+                "wraithgram",
+                "ghostgram"
             ]
 
             for url in items {
@@ -371,6 +377,8 @@ public func logoutFromAccount(id: AccountRecordId, accountManager: AccountManage
     Logger.shared.log("AccountManager", "logoutFromAccount \(id)")
     return Signal { subscriber in
         BotBridgeDiagnosticRegistry.shared.notify(namespace: accountManager, record: id.int64, kind: alreadyLoggedOutRemotely ? .remoteLogout : .localLogout)
+        // WRAITH: the record is dropped right away here, cleanupAccount never runs (WGAccountHooks.accountWillBeRemoved)
+        if alreadyLoggedOutRemotely { wgAccountWillBeRemoved(id: id) }
         return (accountManager.transaction { transaction -> Void in
         transaction.updateRecord(id, { current in
             if alreadyLoggedOutRemotely {
@@ -529,6 +537,8 @@ private func cleanupAccount(networkArguments: NetworkInitializationArguments, ac
                         break
                     }
                     account.shouldBeServiceTaskMaster.set(.single(.never))
+                    // WRAITH: the account is gone for good (WGAccountHooks.accountWillBeRemoved)
+                    wgAccountWillBeRemoved(id: id)
                     return accountManager.transaction { transaction -> Void in
                         transaction.updateRecord(id, { _ in
                             return nil

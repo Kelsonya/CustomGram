@@ -16,6 +16,7 @@ import UndoUI
 import TelegramUIPreferences
 import TranslateUI
 import PremiumUI
+import WGFeaturesShared // WRAITH: Wraithgram translation settings (W2-3)
 
 private enum LanguageListSection: ItemListSectionId {
     case translate
@@ -460,6 +461,8 @@ final class LocalizationListControllerNode: ViewControllerTracingNode {
         default:
             break
         }
+        // WRAITH: «Перевод сообщений» whatever the server's translation config says, as in Swiftgram (WGMessagesPolicy)
+        if WGMessagesPolicy.translatesChatsWithoutPremium { translateButtonAvailable = true; chatTranslationAvailable = true }
         
         let previousState = Atomic<LocalizationListState?>(value: nil)
         let previousEntriesHolder = Atomic<([LanguageListEntry], PresentationTheme, PresentationStrings)?>(value: nil)
@@ -477,7 +480,8 @@ final class LocalizationListControllerNode: ViewControllerTracingNode {
                 return
             }
             
-            let isPremium = peer?.isPremium ?? false
+            // WRAITH: «Translate entire chat» without Premium when Google / system translation is chosen (WGMessagesPolicy)
+            let isPremium = (peer?.isPremium ?? false) || WGMessagesPolicy.translatesChatsWithoutPremium
             let canTranslateEntireChat = isPremium || jerkgramEnhancedTranslationEnabled(context: strongSelf.context)
                         
             var entries: [LanguageListEntry] = []
@@ -585,6 +589,8 @@ final class LocalizationListControllerNode: ViewControllerTracingNode {
                 } else {
                     entries.append(.localizationTitle(text: presentationData.strings.Localization_InterfaceLanguage.uppercased(), section: LanguageListSection.official.rawValue))
                 }
+                // WRAITH: «Дополнительные языки» — community translations from Telegram's platform (WGExtrasPolicy.extraLocalizations)
+                for info in WGExtrasPolicy.extraLocalizations where !existingIds.contains(info.languageCode) { existingIds.insert(info.languageCode); entries.append(.localization(index: entries.count, info: info, type: .official, selected: info.languageCode == activeLanguageCode, activity: applyingCode == info.languageCode, revealed: revealedCode == info.languageCode, editing: false)) }
                 for info in localizationListState.availableOfficialLocalizations {
                     if existingIds.contains(info.languageCode) {
                         continue

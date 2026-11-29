@@ -8,6 +8,8 @@ private final class LinkHelperClass: NSObject {
 
 public func canSendMessagesToPeer(_ peer: EnginePeer, ignoreDefault: Bool = false) -> Bool {
     if jerkgramIsRetainedExcludedChat(peer._asPeer()) { return false }
+    // WRAITH: features may open or close the input (WGRestrictionHooks.canSendMessages)
+    if let value = wgCanSendMessagesOverride(peer) { return value }
     if case let .user(user) = peer, user.addressName == "replies" {
         return false
     }

@@ -1668,7 +1668,8 @@ func fetchChatListHole(postbox: Postbox, network: Network, accountPeerId: PeerId
             }
             
             if let replacePinnedItemIds = fetchedChats.pinnedItemIds {
-                transaction.setPinnedItemIds(groupId: groupId, itemIds: replacePinnedItemIds.map(PinnedItemId.peer))
+                // WRAITH: features keep a local tail of pins (WGPinnedChatsHooks.listFromServer)
+                transaction.setPinnedItemIds(groupId: groupId, itemIds: wgPinnedItemIdsFromServer(replacePinnedItemIds.map(PinnedItemId.peer), groupId: groupId, transaction: transaction))
             }
             
             for (peerId, summary) in fetchedChats.mentionTagSummaries {

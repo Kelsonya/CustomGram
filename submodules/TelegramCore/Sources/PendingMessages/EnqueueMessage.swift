@@ -2130,11 +2130,16 @@ private func opportunisticallyTransformOutgoingMedia(network: Network, postbox: 
 }
 
 private func ghostBaseEnqueueResolvedMessages(account: Account, peerId: PeerId, messages: [EnqueueMessage]) -> Signal<[MessageId?], NoError> {
-    let signal: Signal<[(Bool, EnqueueMessage)], NoError>
-    if let transformOutgoingMessageMedia = account.transformOutgoingMessageMedia {
-        signal = opportunisticallyTransformOutgoingMedia(network: account.network, postbox: account.postbox, transformOutgoingMessageMedia: transformOutgoingMessageMedia, messages: messages, userInteractive: true)
-    } else {
-        signal = .single(messages.map { (false, $0) })
+    // WRAITH: outgoing pipeline — text stages and batch transformers (WGOutgoingHooks)
+    let messages = wgTransformOutgoingMessages(messages, account: account, peerId: peerId)
+    // WRAITH: forwards the server would refuse go as copies (WGOutgoingHooks.forwardCopies); synchronous when there are none
+    let signal: Signal<[(Bool, EnqueueMessage)], NoError> = wgConvertForwardCopies(messages, account: account)
+    |> mapToSignal { messages -> Signal<[(Bool, EnqueueMessage)], NoError> in
+        if let transformOutgoingMessageMedia = account.transformOutgoingMessageMedia {
+            return opportunisticallyTransformOutgoingMedia(network: account.network, postbox: account.postbox, transformOutgoingMessageMedia: transformOutgoingMessageMedia, messages: messages, userInteractive: true)
+        } else {
+            return .single(messages.map { (false, $0) })
+        }
     }
     return signal
     |> mapToSignal { messages -> Signal<[MessageId?], NoError> in
@@ -2157,6 +2162,8 @@ private func ghostBaseEnqueueResolvedMessages(account: Account, peerId: PeerId, 
                 }
             }
 
+            // WRAITH: send delay, decided with the chat's peer at hand (WGOutgoingHooks.sendDelay)
+            normalMessages = wgApplyOutgoingSendDelay(normalMessages, transaction: transaction, account: account, peerId: peerId)
             if !normalMessages.isEmpty {
                 let normalIds = enqueueMessages(transaction: transaction, account: account, peerId: peerId, messages: normalMessages)
                 for i in 0 ..< min(normalIds.count, normalMessageIndices.count) {
@@ -2170,6 +2177,8 @@ private func ghostBaseEnqueueResolvedMessages(account: Account, peerId: PeerId, 
             for messageId in ephemeralMessageIds {
                 let _ = _internal_sendEphemeralOutgoingMessage(account: account, messageId: messageId).startStandalone()
             }
+            // WRAITH: observers of sent messages (WGOutgoingHooks.didEnqueue)
+            wgOutgoingMessagesDidEnqueue(account: account, peerId: peerId, ids: resultIds)
             return resultIds
         }
     }

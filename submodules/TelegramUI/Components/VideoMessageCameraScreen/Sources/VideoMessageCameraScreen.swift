@@ -32,6 +32,9 @@ import ChatSendMessageActionUI
 import ChatControllerInteraction
 import LottieComponent
 import GlassBackgroundComponent
+// WRAITH: Wraithgram round video settings and masks (video part; WGRoundCameraSupport.swift)
+import WGCore
+import WGCameraPipeline
 
 private func storeUneditedVideoMessage(
     path: String,
@@ -332,6 +335,8 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
             }
             self.lastFlipTimestamp = currentTimestamp
             
+            controller.node.wgSupport.cameraWillFlip() // WRAITH: the flip animation starts on the tap
+            
             let isFrontCamera = controller.cameraState.position == .back
             camera.togglePosition()
                                     
@@ -464,8 +469,12 @@ private final class VideoMessageCameraScreenComponent: CombinedComponent {
                                 controller.onStop()
                             }
                         }
-                    }, error: { [weak self] _ in
+                    }, error: { [weak self] error in
                         if let self, let controller = self.getController() {
+                            // WRAITH: the Metal camera could not record: the screen goes on with the legacy camera
+                            if controller.node.wgFallBackToLegacyCamera(error: error) {
+                                return
+                            }
                             controller.completion(nil, nil, nil, nil)
                         }
                     }))
@@ -899,7 +908,7 @@ public class VideoMessageCameraScreen: ViewController {
     fileprivate final class Node: ViewControllerTracingNode, ASGestureRecognizerDelegate {
         private weak var controller: VideoMessageCameraScreen?
         private let context: AccountContext
-        private let cameraImpl: CameraImpl
+        private var cameraImpl: CameraImpl // WRAITH: `var` — the legacy camera replaces the Metal one that failed (wgFallBackToLegacyCamera)
         fileprivate var camera: CameraProtocol?
         private var pinchStartTimestamp: Double?
         private let updateState: ActionSlot<CameraState>
@@ -924,6 +933,8 @@ public class VideoMessageCameraScreen: ViewController {
         private var resultPreviewView: ResultPreviewView?
         
         private var cameraStateDisposable: Disposable?
+        // WRAITH: Wraithgram round video settings and masks of this screen
+        fileprivate let wgSupport: WGRoundCameraSupport
                 
         private let idleTimerExtensionDisposable = MetaDisposable()
         
@@ -976,7 +987,7 @@ public class VideoMessageCameraScreen: ViewController {
             self.context = controller.context
             
             let experimentalSettings = self.context.sharedContext.immediateExperimentalUISettings
-            let useModernVideoMessagePipeline = experimentalSettings.useModernVideoMessagePipeline ?? (self.context.getAppConfigValue("ios_killswitch_disable_neo_round_camera_v2") == nil)
+            let useModernVideoMessagePipeline = WGRoundCameraSupport.usesModernCamera(upstream: experimentalSettings.useModernVideoMessagePipeline ?? (self.context.getAppConfigValue("ios_killswitch_disable_neo_round_camera_v2") == nil)) // WRAITH: not after the Metal camera failed in this run
             let mode: NeoCameraImpl.RoundVideoMode?
             switch useModernVideoMessagePipeline ? experimentalSettings.videoMessageCameraMode : .legacy {
             case .legacy:
@@ -1010,9 +1021,14 @@ public class VideoMessageCameraScreen: ViewController {
             self.previewContainerContentView = UIView()
             self.previewContainerContentView.clipsToBounds = true
             self.previewContainerView.addSubview(self.previewContainerContentView)
-                        
-            let isDualCameraEnabled = cameraImpl.isDualCameraSupported(forRoundVideo: true)
-            let isFrontPosition = "".isEmpty
+            
+            // WRAITH: rear camera at start (SG-F4), 60 fps and zoom below 1× without the dual camera, masks
+            let wgSupport = WGRoundCameraSupport(context: controller.context, usesModernCamera: mode != nil, present: { [weak controller] c in
+                controller?.view.window?.rootViewController?.present(c, animated: true)
+            })
+            self.wgSupport = wgSupport
+            let isDualCameraEnabled = cameraImpl.isDualCameraSupported(forRoundVideo: true) && !wgSupport.disablesDualCamera
+            let isFrontPosition = WGRoundCameraSupport.startsWithFrontCamera
             
             self.mainPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: .zero, main: true, roundVideo: true)
             self.additionalPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: .zero, main: false, roundVideo: true)
@@ -1040,7 +1056,7 @@ public class VideoMessageCameraScreen: ViewController {
                 recording: .none,
                 duration: 0.0,
                 isDualCameraEnabled: isDualCameraEnabled,
-                isViewOnceEnabled: false
+                isViewOnceEnabled: WGRoundCameraSupport.isViewOnceEnabledInitially(available: controller.viewOnceAvailable) // WRAITH: «view once» by default
             )
             
             self.previewState = nil
@@ -1060,9 +1076,18 @@ public class VideoMessageCameraScreen: ViewController {
             self.previewContainerContentView.addSubview(self.progressView)
             self.previewContainerContentView.addSubview(self.previewBlurView)
             self.previewContainerContentView.addSubview(self.loadingView)
+            // WRAITH: masks preview inside the circle and the masks panel
+            self.wgSupport.attach(containerView: self.containerView, previewContentView: self.previewContainerContentView, below: self.progressView)
             
             self.completion.connect { [weak self] result in
                 if let self {
+                    // WRAITH: audio post-processing of the clip before it is added (normalisation, no sound, voice changer)
+                    if case let .video(video) = result {
+                        self.wgSupport.processClip(path: video.videoPath, completion: { [weak self] path, isLate in // WRAITH: nil = refused, isLate = back after the next recording started
+                            self?.wgAddProcessedClip(path.flatMap { .video(VideoMessageCameraScreen.CaptureResult.Video(videoPath: $0, dimensions: video.dimensions, duration: video.duration, thumbnail: video.thumbnail)) }, isLate: isLate)
+                        })
+                        return
+                    }
                     self.addCaptureResult(result)
                 }
             }
@@ -1087,6 +1112,7 @@ public class VideoMessageCameraScreen: ViewController {
             self.cameraStateDisposable?.dispose()
             self.idleTimerExtensionDisposable.dispose()
             self.backgroundView.removeFromSuperview()
+            self.wgSupport.invalidate() // WRAITH: stop the masks
         }
         
         func withReadyCamera(isFirstTime: Bool = false, _ f: @escaping () -> Void) {
@@ -1107,6 +1133,10 @@ public class VideoMessageCameraScreen: ViewController {
         
         func setupLiveUpload(filePath: String) {
             guard let controller = self.controller, controller.allowLiveUpload, self.liveUploadInterface == nil else {
+                return
+            }
+            // WRAITH: the raw voice must not be uploaded when the audio is going to be processed
+            guard self.wgSupport.allowsLiveUpload else {
                 return
             }
             let liveUploadInterface = LegacyLiveUploadInterface(context: self.context)
@@ -1139,7 +1169,8 @@ public class VideoMessageCameraScreen: ViewController {
                     audio: true,
                     photo: false,
                     metadata: false,
-                    isRoundVideo: true
+                    isRoundVideo: true,
+                    frameProcessor: self.wgSupport.frameProcessor // WRAITH: masks
                 ),
                 previewView: self.mainPreviewView,
                 secondaryPreviewView: self.additionalPreviewView
@@ -1153,9 +1184,10 @@ public class VideoMessageCameraScreen: ViewController {
                 guard let self else {
                     return
                 }
+                let positionChanged = self.cameraState.position != position // WRAITH: no snapshot for the first report or a flash change
                 self.cameraState = self.cameraState.updatedPosition(position).updatedFlashMode(flashMode)
-                
-                if !self.cameraState.isDualCameraEnabled {
+
+                if !self.cameraState.isDualCameraEnabled && positionChanged {
                     self.animatePositionChange()
                 }
                 
@@ -1166,13 +1198,81 @@ public class VideoMessageCameraScreen: ViewController {
             camera.startCapture()
             
             self.camera = camera
+            self.wgSupport.cameraDidStart(camera) // WRAITH: start zoom
             
             Queue.mainQueue().justDispatch {
+                // WRAITH: 3-2-1 countdown before the recording starts
+                if self.wgSupport.startRecordingAfterCountdown({ [startRecording = self.startRecording] in startRecording.invoke(Void()) }) {
+                    return
+                }
                 self.startRecording.invoke(Void())
             }
         }
-        
+
+        // WRAITH: Telegram's Metal camera failed before the first clip (report of build 196: no picture,
+        // the screen closed at once): the legacy camera takes over and the recording starts again, as
+        // the old client recorded round videos; the next screens of this run start with it
+        // (WGRoundCameraSupport.usesModernCamera). false = nothing to fall back to.
+        fileprivate func wgFallBackToLegacyCamera(error: CameraRecordingError) -> Bool {
+            // Never on a screen that is closing: a late error would start the legacy camera behind the chat.
+            guard let controller = self.controller, !controller.isDismissed, !(self.cameraImpl is LegacyCameraImpl), self.results.isEmpty, self.wgSupport.pendingClipCount == 0, self.previewState == nil else {
+                return false
+            }
+            Logger.shared.log("VideoMessageCamera", "Metal camera failed (\(error)), falling back to the legacy camera")
+            let wasLocked = controller.cameraState.recording == .handsFree || controller.scheduledLock
+            self.cameraStateDisposable?.dispose()
+            self.cameraStateDisposable = nil
+            self.camera?.stopCapture(invalidate: true)
+            self.camera = nil
+            self.wgSupport.cameraDidFallBackToLegacy()
+
+            let cameraImpl: CameraImpl = LegacyCameraImpl.shared
+            self.cameraImpl = cameraImpl
+            let isDualCameraEnabled = cameraImpl.isDualCameraSupported(forRoundVideo: true) && !self.wgSupport.disablesDualCamera
+            let mainPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: self.mainPreviewView.frame, main: true, roundVideo: true)
+            let additionalPreviewView = cameraImpl.makeCameraSimplePreviewView(frame: self.additionalPreviewView.frame, main: false, roundVideo: true)
+            self.previewContainerContentView.insertSubview(mainPreviewView, belowSubview: self.mainPreviewView)
+            if isDualCameraEnabled {
+                self.previewContainerContentView.insertSubview(additionalPreviewView, aboveSubview: mainPreviewView)
+            }
+            self.mainPreviewView.removeFromSuperview()
+            self.additionalPreviewView.removeFromSuperview()
+            self.mainPreviewView = mainPreviewView
+            self.additionalPreviewView = additionalPreviewView
+            if isDualCameraEnabled {
+                mainPreviewView.resetPlaceholder(front: false)
+                additionalPreviewView.resetPlaceholder(front: true)
+                mainPreviewView.removePlaceholder(delay: 0.0)
+            } else {
+                mainPreviewView.resetPlaceholder(front: self.cameraState.position == .front)
+            }
+
+            let state = self.cameraState
+            self.cameraState = CameraState(position: state.position, flashMode: state.flashMode, flashModeDidChange: false, flashTint: state.flashTint, flashTintSize: state.flashTintSize, recording: .none, duration: 0.0, isDualCameraEnabled: isDualCameraEnabled, isViewOnceEnabled: state.isViewOnceEnabled)
+            controller.scheduledLock = wasLocked
+            controller.lastActionTimestamp = nil
+            self.requestUpdateLayout(transition: .immediate)
+
+            self.withReadyCamera(isFirstTime: true, { [weak self] in
+                guard let self else {
+                    return
+                }
+                if !isDualCameraEnabled {
+                    self.mainPreviewView.removePlaceholder(delay: 0.0)
+                }
+                self.additionalPreviewView.removePlaceholder(delay: 0.0)
+            })
+            // The audio session of the screen is still active: the legacy camera starts at once and
+            // `setupCamera` starts the recording again.
+            self.setupCamera()
+            return true
+        }
+
         @objc private func handlePinch(_ gestureRecognizer: UIPinchGestureRecognizer) {
+            // WRAITH: «remember the zoom»: the pinch keeps its zoom instead of snapping back
+            if self.wgSupport.handlePinch(gestureRecognizer) {
+                return
+            }
             switch gestureRecognizer.state {
             case .began:
                 self.pinchStartTimestamp = CACurrentMediaTime()
@@ -1190,9 +1290,11 @@ public class VideoMessageCameraScreen: ViewController {
                     return
                 }
                 self.camera?.rampZoom(1.0, rate: 8.0)
+                self.wgSupport.didResetZoom() // WRAITH: keep the zoom slider in sync
             case .cancelled:
                 self.pinchStartTimestamp = nil
                 self.camera?.rampZoom(1.0, rate: 8.0)
+                self.wgSupport.didResetZoom() // WRAITH: keep the zoom slider in sync
             case .failed:
                 self.pinchStartTimestamp = nil
             default:
@@ -1225,6 +1327,8 @@ public class VideoMessageCameraScreen: ViewController {
 
         func animateOut(completion: @escaping () -> Void) {
             self.camera?.stopCapture(invalidate: true)
+            self.wgSupport.animateOut(duration: 0.15) // WRAITH: zoom slider and masks controls fade with the screen
+            self.wgSupport.invalidate() // WRAITH: stop the masks
                                     
             UIView.animate(withDuration: 0.25, animations: {
                 self.backgroundView.alpha = 0.0
@@ -1239,24 +1343,30 @@ public class VideoMessageCameraScreen: ViewController {
         
         private func animatePositionChange() {
             if let snapshotView = self.mainPreviewView.snapshotView(afterScreenUpdates: false) {
+                // WRAITH: one snapshot at a time, and each release removes its own. A flip within a second of
+                // the previous snapshot used to replace `previewSnapshotView`, the first release then faded
+                // the new one and the old one stayed over the running camera for good: a frozen (often the
+                // blurred placeholder) circle while the recording went on (owner's video, build 199).
+                self.previewSnapshotView?.removeFromSuperview()
                 self.previewContainerContentView.insertSubview(snapshotView, belowSubview: self.progressView)
                 self.previewSnapshotView = snapshotView
-                
-                let action = { [weak self] in
-                    guard let self else {
+
+                let action = { [weak self, weak snapshotView] in
+                    guard let self, let snapshotView else {
                         return
                     }
                     UIView.animate(withDuration: 0.2, animations: {
-                        self.previewSnapshotView?.alpha = 0.0
+                        snapshotView.alpha = 0.0
                     }, completion: { [weak self] _ in
-                        self?.previewSnapshotView?.removeFromSuperview()
-                        self?.previewSnapshotView = nil
+                        snapshotView.removeFromSuperview()
+                        if self?.previewSnapshotView === snapshotView {
+                            self?.previewSnapshotView = nil
+                        }
                     })
                 }
-                
-                Queue.mainQueue().after(1.0) {
-                    action()
-                }
+
+                // WRAITH: with the flip animation the snapshot goes once the new camera runs (the second stays the ceiling)
+                self.wgSupport.holdPositionChangeSnapshot(camera: self.camera, previewView: self.mainPreviewView, release: action)
                 
                 self.requestUpdateLayout(transition: .immediate)
             }
@@ -1273,7 +1383,9 @@ public class VideoMessageCameraScreen: ViewController {
         
         func resumeCameraCapture() {
             if !self.mainPreviewView.isEnabled {
-                if let snapshotView = self.resultPreviewView?.snapshotView(afterScreenUpdates: false) {
+                let resumeSnapshotView = self.resultPreviewView?.snapshotView(afterScreenUpdates: false) // WRAITH: the release below removes this snapshot only (see animatePositionChange)
+                if let snapshotView = resumeSnapshotView {
+                    self.previewSnapshotView?.removeFromSuperview() // WRAITH
                     self.previewContainerContentView.insertSubview(snapshotView, belowSubview: self.previewBlurView)
                     self.previewSnapshotView = snapshotView
                 }
@@ -1286,21 +1398,24 @@ public class VideoMessageCameraScreen: ViewController {
                     self.previewBlurView.effect = UIBlurEffect(style: .dark)
                 })
                 
-                let action = { [weak self] in
+                let action = { [weak self, weak resumeSnapshotView] in
                     guard let self else {
                         return
                     }
                     UIView.animate(withDuration: 0.4, animations: {
                         self.previewBlurView.effect = nil
-                        self.previewSnapshotView?.alpha = 0.0
+                        resumeSnapshotView?.alpha = 0.0
                     }, completion: { [weak self] _ in
-                        self?.previewSnapshotView?.removeFromSuperview()
-                        self?.previewSnapshotView = nil
+                        resumeSnapshotView?.removeFromSuperview()
+                        if let self, let resumeSnapshotView, self.previewSnapshotView === resumeSnapshotView {
+                            self.previewSnapshotView = nil
+                        }
                     })
                 }
                 let _ = (self.mainPreviewView.isPreviewing
                 |> filter { $0 }
-                |> take(1)).startStandalone(next: { _ in
+                |> take(1)
+                |> deliverOnMainQueue /* WRAITH: the preview layer reports on the capture thread; the release animates views */).startStandalone(next: { _ in
                     action()
                 })
                 
@@ -1311,6 +1426,24 @@ public class VideoMessageCameraScreen: ViewController {
         
         fileprivate var results: [VideoMessageCameraScreen.CaptureResult] = []
         fileprivate var resultsPipe = ValuePipe<VideoMessageCameraScreen.CaptureResult>()
+        
+        // WRAITH: a clip back from the audio processing (WGRoundCameraSupport.processClip). nil = refused (the voice could not be hidden): nothing is sent, the camera closes with a message. A clip back while the next one is being recorded is only appended: no pause of the running camera, no preview.
+        fileprivate func wgAddProcessedClip(_ result: VideoMessageCameraScreen.CaptureResult?, isLate: Bool) {
+            guard let controller = self.controller else {
+                return
+            }
+            guard let result else {
+                self.wgSupport.presentAudioFailure(on: controller)
+                controller.completion(nil, nil, nil, nil)
+                return
+            }
+            if isLate && controller.cameraState.recording != .none {
+                self.results.append(result)
+                self.resultsPipe.putNext(result)
+                return
+            }
+            self.addCaptureResult(result)
+        }
         
         func addCaptureResult(_ result: VideoMessageCameraScreen.CaptureResult) {
             guard let controller = self.controller else {
@@ -1707,6 +1840,8 @@ public class VideoMessageCameraScreen: ViewController {
                 let componentFrame = CGRect(origin: .zero, size: componentSize)
                 transition.setFrame(view: componentView, frame: componentFrame)
             }
+            // WRAITH: masks panel, masks preview, zoom slider, countdown
+            self.wgSupport.update(layout: WGRoundVideoCameraLayout(containerSize: backgroundFrame.size, previewFrame: previewFrame, isShowingResult: self.previewState != nil || self.transitioningToPreview, isRecording: self.cameraState.recording != .none, isFrontCamera: self.cameraState.position == .front, safeInsets: layout.safeInsets), animated: !transition.animation.isImmediate)
             
             if let previewState = self.previewState {
                 if previewState.composition !== self.resultPreviewView?.composition {
@@ -1817,6 +1952,11 @@ public class VideoMessageCameraScreen: ViewController {
     }
     
     private var currentResults: Signal<[VideoMessageCameraScreen.CaptureResult], NoError> {
+        // WRAITH: clips in the audio post-processing are added later: wait for every one of them (WGRoundCameraSupport)
+        if let settled = self.node.wgSupport.settledResults(results: { [weak self] in self?.node.results ?? [] }, waitsForNextClip: self.waitingForNextResult) {
+            self.waitingForNextResult = false
+            return settled
+        }
         var results: Signal<[VideoMessageCameraScreen.CaptureResult], NoError> = .single(self.node.results)
         if self.waitingForNextResult {
             results = results
@@ -1961,7 +2101,7 @@ public class VideoMessageCameraScreen: ViewController {
             skipAction = true
         }
         
-        if case .none = self.cameraState.recording, self.node.results.isEmpty {
+        if case .none = self.cameraState.recording, self.node.results.isEmpty, self.node.wgSupport.pendingClipCount == 0 /* WRAITH: a clip still in the audio processing is waited for */ {
             self.completion(nil, nil, nil, nil)
             return
         }
@@ -1998,7 +2138,7 @@ public class VideoMessageCameraScreen: ViewController {
             var videoPaths: [String] = []
             var duration: Double = 0.0
             
-            var hasAdjustments = results.count > 1
+            var hasAdjustments = results.count > 1 || self.node.wgSupport.hasProcessedAudio // WRAITH: processed audio never reuses the raw live upload
             for result in results {
                 if case let .video(video) = result {
                     videoPaths.append(video.videoPath)
@@ -2158,7 +2298,7 @@ public class VideoMessageCameraScreen: ViewController {
                     context.engine.resources.storeCachedRepresentation(resource: EngineMediaResource(resource), representation: CachedVideoFirstFrameRepresentation(), data: data)
                 }
 
-                let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: previewRepresentations, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: nil, attributes: [.FileName(fileName: "video.mp4"), .Video(duration: finalDuration, size: outputDimensions, flags: [.instantRoundVideo], preloadSize: nil, coverTime: nil, videoCodec: nil)], alternativeRepresentations: [])
+                let media = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: Int64.random(in: Int64.min ... Int64.max)), partialReference: nil, resource: resource, previewRepresentations: previewRepresentations, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: nil, attributes: [.FileName(fileName: "video.mp4"), .Video(duration: finalDuration, size: outputDimensions, flags: WGRoundCameraSupport.sendsAsRegularVideo ? [] : [.instantRoundVideo] /* WRAITH: «send as an ordinary video» */, preloadSize: nil, coverTime: nil, videoCodec: nil)], alternativeRepresentations: [])
                 
                 var attributes: [EngineMessage.Attribute] = []
                 if self.cameraState.isViewOnceEnabled {
@@ -2168,6 +2308,8 @@ public class VideoMessageCameraScreen: ViewController {
                     attributes.append(EffectMessageAttribute(id: messageEffect.id))
                 }
         
+                // WRAITH: «save a copy to the gallery» (background, never delays sending)
+                WGRoundCameraSupport.saveCopyToGallery(paths: videoPaths, trimRange: self.node.previewState?.trimRange)
                 self.completion(.message(
                     text: "",
                     attributes: attributes,
@@ -2187,6 +2329,11 @@ public class VideoMessageCameraScreen: ViewController {
     private var waitingForNextResult = false
     public func stopVideoRecording() -> Bool {
         guard !self.didSend else {
+            return false
+        }
+        // WRAITH: released during the countdown: nothing was recorded, close the camera
+        if self.node.wgSupport.cancelCountdown() {
+            self.completion(nil, nil, nil, nil)
             return false
         }
         
@@ -2249,6 +2396,7 @@ public class VideoMessageCameraScreen: ViewController {
         }
       
         self.audioSessionDisposable = self.context.sharedContext.mediaManager.audioSession.push(audioSessionType: audioSessionType, activate: { [weak self] _ in
+            WGRoundCameraSupport.applyMicrophoneMode() // WRAITH: microphone mode of round videos
             if let self {
                 Queue.mainQueue().after(0.05) {
                     self.node.setupCamera()
@@ -2264,6 +2412,7 @@ public class VideoMessageCameraScreen: ViewController {
         guard !self.isDismissed else {
             return
         }
+        self.node.wgSupport.cancelCountdown() // WRAITH: countdown
         
         self.node.dismissAllTooltips()
         

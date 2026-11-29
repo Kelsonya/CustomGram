@@ -19,6 +19,7 @@ import AccessoryPanelNode
 import TelegramNotices
 import AppBundle
 import CompositeTextNode
+import WGFeaturesShared // WRAITH: Wraithgram message settings (W2-3)
 
 public final class ReplyAccessoryPanelNode: AccessoryPanelNode {
     private let messageDisposable = MetaDisposable()
@@ -157,7 +158,8 @@ public final class ReplyAccessoryPanelNode: AccessoryPanelNode {
                 let textFont = Font.regular(15.0)
                 let messageText: NSAttributedString
                 if isText, let message = message {
-                    let entities = (message.textEntitiesAttribute?.entities ?? []).filter { entity in
+                    // WRAITH: anti-spoiler (WGMessagesPolicy.visibleEntities)
+                    let entities = WGMessagesPolicy.visibleEntities(message.textEntitiesAttribute?.entities ?? []).filter { entity in
                         switch entity.type {
                         case .Spoiler, .CustomEmoji:
                             return true
@@ -223,7 +225,7 @@ public final class ReplyAccessoryPanelNode: AccessoryPanelNode {
                 }
                 strongSelf.previousMediaReference = updatedMediaReference
                 
-                let hasSpoiler = message?.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) ?? false
+                let hasSpoiler = (message?.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) ?? false) && !WGMessagesPolicy.revealsSpoilers // WRAITH: anti-spoiler
                 
                 var updateImageSignal: Signal<(TransformImageArguments) -> DrawingContext?, NoError>?
                 if mediaUpdated {

@@ -25,6 +25,8 @@ public enum SendMessageActionSheetControllerParams {
         public let hasTimers: Bool
         public let sendPaidMessageStars: StarsAmount?
         public let isMonoforum: Bool
+        // WRAITH: extra items at the end of the send menu (translation to the chat's language, W2-3)
+        public let additionalItems: [ContextMenuItem]
         
         public init(
             isScheduledMessages: Bool,
@@ -38,7 +40,8 @@ public enum SendMessageActionSheetControllerParams {
             currentPrice: Int64?,
             hasTimers: Bool,
             sendPaidMessageStars: StarsAmount?,
-            isMonoforum: Bool
+            isMonoforum: Bool,
+            additionalItems: [ContextMenuItem] = [] // WRAITH: see above
         ) {
             self.isScheduledMessages = isScheduledMessages
             self.mediaPreview = mediaPreview
@@ -52,6 +55,7 @@ public enum SendMessageActionSheetControllerParams {
             self.hasTimers = hasTimers
             self.sendPaidMessageStars = sendPaidMessageStars
             self.isMonoforum = isMonoforum
+            self.additionalItems = additionalItems // WRAITH: see above
         }
     }
     

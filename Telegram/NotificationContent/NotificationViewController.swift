@@ -166,7 +166,7 @@ class NotificationViewController: UIViewController, UNNotificationContentExtensi
             
             let languagesCategory = "ios"
             
-            let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: "group.\(baseAppBundleId)")
+            let appGroupName = jerkgramResolvedApplicationGroupIdentifier(fallback: BuildConfig.appGroupName(baseAppBundleId: baseAppBundleId)) // WRAITH: app group of a re-signed app (BuildConfig.h)
 BuildConfig.jerkgramRecordExtensionDiagnostic(
     process: "notificationContent",
     stage: "profile",
@@ -176,7 +176,7 @@ BuildConfig.jerkgramRecordExtensionDiagnostic(
 )
             
             try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .appExtension))
-            let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+            let maybeAppGroupUrl = BuildConfig.appGroupContainerURL(appGroupName: appGroupName, baseAppBundleId: baseAppBundleId) ?? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) // WRAITH: re-signed clients sharing one group keep their data apart (BuildConfig.h)
 BuildConfig.jerkgramRecordExtensionDiagnostic(
     process: "notificationContent",
     stage: "container",

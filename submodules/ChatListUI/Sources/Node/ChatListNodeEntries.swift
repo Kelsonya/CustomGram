@@ -127,6 +127,7 @@ enum ChatListNodeEntry: Comparable, Identifiable {
         var storyState: ChatListNodeState.StoryState?
         var requiresPremiumForMessaging: Bool
         var displayAsTopicList: Bool
+        var wgHasAccessory: Bool = false // WRAITH: a feature decorates this row (ChatListNodeState.wgAccessoryPeerIds)
         
         init(
             index: EngineChatList.Item.Index,
@@ -322,6 +323,9 @@ enum ChatListNodeEntry: Comparable, Identifiable {
                 return false
             }
             if lhs.displayAsTopicList != rhs.displayAsTopicList {
+                return false
+            }
+            if lhs.wgHasAccessory != rhs.wgHasAccessory { // WRAITH: see wgHasAccessory
                 return false
             }
             return true
@@ -622,7 +626,7 @@ struct ChatListContactPeer {
     }
 }
 
-func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, savedMessagesPeer: EnginePeer?, foundPeers: [(EnginePeer, EnginePeer?)], hideArchivedFolderByDefault: Bool, displayArchiveIntro: Bool, mode: ChatListNodeMode, chatListLocation: ChatListControllerLocation, contacts: [ChatListContactPeer], accountPeerId: EnginePeer.Id, isMainTab: Bool) -> (entries: [ChatListNodeEntry], loading: Bool) {
+func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, savedMessagesPeer: EnginePeer?, foundPeers: [(EnginePeer, EnginePeer?)], hideArchivedFolderByDefault: Bool, displayArchiveIntro: Bool, mode: ChatListNodeMode, chatListLocation: ChatListControllerLocation, contacts: [ChatListContactPeer], accountPeerId: EnginePeer.Id, isMainTab: Bool, wgContext: AccountContext? = nil /* WRAITH: promoted chat policy (WGChatListHooks.hidesPromoChat) */) -> (entries: [ChatListNodeEntry], loading: Bool) {
     var groupItems = view.groupItems
     if isMainTab && state.archiveStoryState != nil && groupItems.isEmpty {
         groupItems.append(EngineChatList.GroupItem(
@@ -668,7 +672,11 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
         pinnedIndexOffset += UInt16(groupEntryCount)
     }
     
+    // WRAITH: a feature may leave the promoted chat out (WGChatListHooks.hidesPromoChat, asked once per kind)
+    var wgHidesPromo: (proxy: Bool, psa: Bool) = (false, false)
+    if let wgContext, !view.additionalItems.isEmpty { wgHidesPromo = (wgChatListHidesPromoChat(context: wgContext, isProxy: true), wgChatListHidesPromoChat(context: wgContext, isProxy: false)) }
     let filteredAdditionalItemEntries = view.additionalItems.filter { item -> Bool in
+        if case .proxy = item.promoInfo.content { if wgHidesPromo.proxy { return false } } else if wgHidesPromo.psa { return false } // WRAITH: see wgHidesPromo
         return item.item.renderedPeer.peerId != state.hiddenPsaPeerId
     }
     
@@ -1011,6 +1019,10 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
         return ([.HeaderEntry], true)
     } else if result.count == 1, case .HoleEntry = result[0] {
         return ([.HeaderEntry], true)
+    }
+    // WRAITH: mark rows a feature decorates so they re-lay out when that changes (ChatListNodeState.wgAccessoryPeerIds)
+    if !state.wgAccessoryPeerIds.isEmpty {
+        for i in result.indices { if case var .PeerEntry(data) = result[i], state.wgAccessoryPeerIds.contains(data.peer.peerId) { data.wgHasAccessory = true; result[i] = .PeerEntry(data) } }
     }
     return (result, view.isLoading)
 }

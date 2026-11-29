@@ -12,3 +12,5 @@ telegram_aps_environment = "production"
 telegram_enable_siri = True
 telegram_enable_icloud = True
 telegram_enable_watch = True
+telegram_app_group = ""
+telegram_communication_notifications = False

@@ -6,6 +6,8 @@ import TelegramStringFormatting
 import TextFormat
 import LocalizedPeerData
 import AccountContext
+import WGHooks // WRAITH: message decorations
+import WGCore // WRAITH: hook points (WGHookPoint.isEmpty)
 
 public enum MessageTimestampStatusFormat {
     case full
@@ -174,6 +176,8 @@ public func stringForMessageTimestampStatus(
         dateTimeFormat: dateTimeFormat,
         withSeconds: ghostBaseMessageSeconds
     )
+    // WRAITH: features prefix the status, e.g. a «deleted» mark (WGMessageDecorationHooks)
+    if !WGMessageDecorationHooks.decorations.isEmpty { dateText = WGMessageDecorationHooks.statusText(dateText, message: message._asMessage(), context: context) }
     if timestamp == scheduleWhenOnlineTimestamp {
         dateText = "         "
     }

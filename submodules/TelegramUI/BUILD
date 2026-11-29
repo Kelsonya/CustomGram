@@ -49,7 +49,10 @@ swift_library(
     module_name = "TelegramUI",
     srcs = glob([
         "Sources/**/*.swift",
-    ]),
+    ]) + [
+        # WRAITH: Wraithgram core, hook points, menu and feature modules
+        "//Wraithgram/WGHooks:TelegramUIHookSources",
+    ],
     copts = [
         "-warnings-as-errors",
     ],
@@ -65,6 +68,16 @@ swift_library(
         "//conditions:default": [],
     }),
     deps = [
+        # WRAITH: Wraithgram core, hook points, menu and feature modules
+        "//Wraithgram/WGCore:WGCore",
+        "//Wraithgram/WGHooks:WGHooks",
+        "//Wraithgram/WGSettingsUI:WGSettingsUI",
+        "//Wraithgram/Features:WGFeatures",
+        # WRAITH: imported directly by upstream files the features own (W2-3, W2-4)
+        "//Wraithgram/Features/Shared:WGFeaturesShared",
+        "//Wraithgram/Features/Appearance:WGAppearanceSettings",
+        # WRAITH: Swiftgram-parity points imported by OpenUrl and the link menu (W5-SG)
+        "//Wraithgram/Features/Extras:WGExtrasHooks",
         "//submodules/CrashReporting:CrashReporting",
         "//submodules/JerkgramCore:JerkgramCore",
         "//third-party/recaptcha:RecaptchaEnterprise",

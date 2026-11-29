@@ -227,6 +227,141 @@ API_AVAILABLE(ios(10))
     return [bundleSeedId stringByAppendingFormat:@".%@", baseAppBundleId];
 }
 
+// WRAITH: app group resolution, see BuildConfig.h.
+static NSArray<NSString *> * _Nonnull wgProvisionedAppGroups(NSBundle * _Nonnull bundle) {
+    NSData *data = [NSData dataWithContentsOfFile:[bundle pathForResource:@"embedded" ofType:@"mobileprovision"]];
+    if (data == nil) {
+        return @[];
+    }
+    NSRange start = [data rangeOfData:[@"<?xml" dataUsingEncoding:NSUTF8StringEncoding] options:0 range:NSMakeRange(0, data.length)];
+    if (start.location == NSNotFound) {
+        return @[];
+    }
+    NSRange end = [data rangeOfData:[@"</plist>" dataUsingEncoding:NSUTF8StringEncoding] options:0 range:NSMakeRange(start.location, data.length - start.location)];
+    if (end.location == NSNotFound) {
+        return @[];
+    }
+    NSData *plistData = [data subdataWithRange:NSMakeRange(start.location, end.location + end.length - start.location)];
+    NSDictionary *profile = [NSPropertyListSerialization propertyListWithData:plistData options:NSPropertyListImmutable format:nil error:nil];
+    if (![profile isKindOfClass:[NSDictionary class]]) {
+        return @[];
+    }
+    NSDictionary *entitlements = profile[@"Entitlements"];
+    if (![entitlements isKindOfClass:[NSDictionary class]]) {
+        return @[];
+    }
+    NSArray *groups = entitlements[@"com.apple.security.application-groups"];
+    if (![groups isKindOfClass:[NSArray class]]) {
+        return @[];
+    }
+    NSMutableArray<NSString *> *result = [[NSMutableArray alloc] init];
+    for (id group in groups) {
+        if ([group isKindOfClass:[NSString class]] && [group hasPrefix:@"group."] && ![group containsString:@"*"]) {
+            [result addObject:group];
+        }
+    }
+    return result;
+}
+
+// WRAITH: set by appGroupNameForBaseAppBundleId: when the group came from the re-signing profile.
+static BOOL wgAppGroupIsBorrowed = NO;
+static void wgKeepReadableWhileLocked(NSArray<NSURL *> *directories, NSURL *root);
+
++ (NSString * _Nonnull)appGroupNameForBaseAppBundleId:(NSString * _Nonnull)baseAppBundleId {
+    static NSString *resolved = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSString *defaultName = [@"group." stringByAppendingString:baseAppBundleId];
+        NSString *configured = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"WGAppGroup"];
+        if ([configured isKindOfClass:[NSString class]] && configured.length > @"group.".length) {
+            resolved = configured;
+            return;
+        }
+        NSFileManager *fileManager = [NSFileManager defaultManager];
+        if ([fileManager containerURLForSecurityApplicationGroupIdentifier:defaultName] != nil) {
+            resolved = defaultName;
+            return;
+        }
+        for (NSString *group in wgProvisionedAppGroups([NSBundle mainBundle])) {
+            if ([fileManager containerURLForSecurityApplicationGroupIdentifier:group] != nil) {
+                resolved = group;
+                wgAppGroupIsBorrowed = YES;
+                return;
+            }
+        }
+        resolved = defaultName;
+    });
+    return resolved;
+}
+
++ (NSURL * _Nullable)appGroupContainerURLForAppGroup:(NSString * _Nonnull)appGroupName baseAppBundleId:(NSString * _Nonnull)baseAppBundleId {
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    NSURL *container = [fileManager containerURLForSecurityApplicationGroupIdentifier:appGroupName];
+    // The flag belongs to the resolved group; make sure the resolution ran.
+    BOOL borrowed = [[self appGroupNameForBaseAppBundleId:baseAppBundleId] isEqualToString:appGroupName] && wgAppGroupIsBorrowed;
+    if (container == nil || !borrowed || baseAppBundleId.length == 0) {
+        return container;
+    }
+    NSURL *library = [container URLByAppendingPathComponent:@"Library" isDirectory:YES];
+    NSURL *support = [library URLByAppendingPathComponent:@"Application Support" isDirectory:YES];
+    NSURL *url = [support URLByAppendingPathComponent:baseAppBundleId isDirectory:YES];
+    [fileManager createDirectoryAtURL:url withIntermediateDirectories:YES attributes:nil error:nil];
+    static dispatch_once_t protectionOnce;
+    dispatch_once(&protectionOnce, ^{
+        wgKeepReadableWhileLocked(@[library, support, url], url);
+    });
+    return url;
+}
+
+// WRAITH: new files take the protection class of their directory, and the Library of a group container can be
+// stricter than its root. Data the notification service reads while the device is locked must stay readable
+// after the first unlock, as it is at the container root. The directories are fixed on every launch; the files
+// already inside once per install, by the app (an extension may run while the device is locked).
+static void wgKeepReadableWhileLocked(NSArray<NSURL *> *directories, NSURL *root) {
+    NSFileManager *fileManager = [NSFileManager defaultManager];
+    NSDictionary *attributes = @{NSFileProtectionKey: NSFileProtectionCompleteUntilFirstUserAuthentication};
+    for (NSURL *directory in directories) {
+        NSString *current = [fileManager attributesOfItemAtPath:directory.path error:nil][NSFileProtectionKey];
+        if (![current isEqualToString:NSFileProtectionCompleteUntilFirstUserAuthentication]) {
+            [fileManager setAttributes:attributes ofItemAtPath:directory.path error:nil];
+        }
+    }
+    if (![[NSBundle mainBundle].bundlePath.pathExtension isEqualToString:@"app"]) {
+        return;
+    }
+    NSString *doneKey = @"wg.borrowedGroupProtection.v1";
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:doneKey]) {
+        return;
+    }
+    BOOL failed = NO;
+    NSDirectoryEnumerator *enumerator = [fileManager enumeratorAtPath:root.path];
+    for (NSString *relativePath in enumerator) {
+        NSString *path = [root.path stringByAppendingPathComponent:relativePath];
+        NSString *current = [fileManager attributesOfItemAtPath:path error:nil][NSFileProtectionKey];
+        if (current != nil && ![current isEqualToString:NSFileProtectionCompleteUntilFirstUserAuthentication] && ![current isEqualToString:NSFileProtectionNone]) {
+            if (![fileManager setAttributes:attributes ofItemAtPath:path error:nil]) {
+                failed = YES;
+            }
+        }
+    }
+    if (!failed) {
+        [[NSUserDefaults standardUserDefaults] setBool:YES forKey:doneKey];
+    }
+}
+
++ (NSString * _Nullable)passcodePrivateAccessGroupForBaseAppBundleId:(NSString * _Nonnull)baseAppBundleId {
+    NSString *appGroup = [self appGroupNameForBaseAppBundleId:baseAppBundleId];
+    NSString *bundleSeedId = [self bundleSeedId];
+    if (bundleSeedId.length == 0) {
+        return nil;
+    }
+    NSString *defaultName = [@"group." stringByAppendingString:baseAppBundleId];
+    if ([appGroup isEqualToString:defaultName]) {
+        return [bundleSeedId stringByAppendingFormat:@".%@", baseAppBundleId];
+    }
+    return [bundleSeedId stringByAppendingFormat:@".%@", [appGroup substringFromIndex:@"group.".length]];
+}
+
 + (NSData * _Nullable)applicationSecretTag:(bool)isCheckKey {
     if (isCheckKey) {
         return [[telegramApplicationSecretKey stringByAppendingString:@"_check"] dataUsingEncoding:NSUTF8StringEncoding];

@@ -38,6 +38,9 @@ import AlertComponent
 import MultilineTextComponent
 import MediaGrid
 import MediaGridPhotoLibrary
+// WRAITH: SG-F5 (camera tile) and «Send as a round video» settings.
+import WGCore
+import WGCameraPipeline
 
 final class MediaPickerInteraction {
     let downloadManager: AssetDownloadManager
@@ -279,7 +282,8 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
             case .assets(_, .files), .assets(_, .passport), .assets(_, .qrCode):
                 return .noCamera
             case .assets(nil, .default):
-                return .chatAssets
+                // WRAITH: SG-F5 — no camera tile at all: the picker never starts the camera.
+                return WGGalleryCameraSettings.hideCamera.value ? .noCamera : .chatAssets
             case .assets(nil, .createSticker):
                 return .sticker
             case .assets(nil, .createAvatar):
@@ -915,7 +919,9 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
             
             switch cameraCellBranch {
             case .legacyAttachmentCamera:
-                let enableAnimations = self.controller?.context.sharedContext.energyUsageSettings.fullTranslucency ?? true
+                // WRAITH: SG-F5 — the tile stays but shows no live feed until it is tapped.
+                let noLivePreview = WGGalleryCameraSettings.noLivePreview.value
+                let enableAnimations = (self.controller?.context.sharedContext.energyUsageSettings.fullTranslucency ?? true) && !noLivePreview
   
                 let cameraView = TGAttachmentCameraView(forSelfPortrait: false, videoModeByDefault: controller.bannedSendPhotos != nil && controller.bannedSendVideos == nil)!
                 cameraView.clipsToBounds = true
@@ -1175,7 +1181,8 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
         func updateIsCameraActive() {
             let isCameraActive = !self.isSuspended && !self.hasGallery && self.isCameraPreviewVisible
             if let cameraView = self.cameraView {
-                if isCameraActive {
+                // WRAITH: SG-F5 — a tile without a live feed never starts the camera by itself.
+                if isCameraActive && !WGGalleryCameraSettings.noLivePreview.value {
                     cameraView.resumePreview()
                 } else {
                     cameraView.pausePreview()
@@ -1349,6 +1356,7 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
                     }
                     #endif
                     
+                    // WRAITH: SG-F5 — without the camera tile (.noCamera above) the attachment picker never asks for the camera
                     if !stories, case .notDetermined = cameraAccess, !self.requestedCameraAccess, mediaPickerRequestsCameraAccess(subject: controller.subject.cameraCellSubject) {
                         self.requestedCameraAccess = true
                         self.mediaAssetsContext.requestCameraAccess()
@@ -3909,6 +3917,28 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
                             }
                             self?.controllerNode.send(asFile: false, silently: false, scheduleTime: nil, animated: true, parameters: nil, completion: {})
                         })))
+                    }
+                    // WRAITH: «Send as a round video» for the chosen videos only: the assets are marked and
+                    // the outgoing pipeline relabels exactly these (other sends are untouched).
+                    if price == nil, !hasSpoilers, WGRoundVideoSettings.galleryMenuItem.value, !WGRoundVideoSettings.galleryVideosAsRound.value {
+                        var wgVideoIdentifiers: [String] = []
+                        if let selectionContext = self.interaction?.selectionState {
+                            for case let asset as TGMediaAsset in selectionContext.selectedItems() where asset.isVideo {
+                                if let identifier = asset.identifier {
+                                    wgVideoIdentifiers.append(identifier)
+                                }
+                            }
+                        }
+                        if !wgVideoIdentifiers.isEmpty {
+                            items.append(.action(ContextMenuActionItem(text: WGStrings.CameraMasks.Round.sendAsRound, icon: { theme in
+                                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Camera"), color: theme.contextMenu.primaryColor)
+                            }, action: { [weak self] _, f in
+                                f(.default)
+                                
+                                WGRoundVideoImport.shared.mark(assetIdentifiers: wgVideoIdentifiers)
+                                self?.controllerNode.send(asFile: false, silently: false, scheduleTime: nil, animated: true, parameters: nil, completion: {})
+                            })))
+                        }
                     }
                     if selectionCount > 1, price == nil {
                         items.append(.action(ContextMenuActionItem(text: strings.Attachment_SendWithoutGrouping, icon: { theme in
