@@ -107,3 +107,5 @@ jobs:
           path: ${{ runner.temp }}/wg-build.log
           retention-days: 3
           if-no-files-found: ignore
+
+# CustomGram manual build
