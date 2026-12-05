@@ -195,6 +195,10 @@ def _register_binary_strip_action(
         inputs = [binary],
         mnemonic = "ObjcBinarySymbolStrip",
         outputs = [stripped_binary],
+        # WRAITH: without this the action environment is exactly the dict above and the
+        # --action_env=DEVELOPER_DIR from build-system/WGXcode.bazelrc never reaches xcrun,
+        # so bazel picks the wrong Xcode (macOS 27 LaunchServices reports only the newest one).
+        use_default_shell_env = True,
     )
     return stripped_binary
 

@@ -92,6 +92,9 @@ swift_test(
     copts = [
         "-warnings-as-errors",
     ],
+    visibility = [
+        "//visibility:public",
+    ],
 )
 
 # Menu assets (the ghost glyph). Must be listed in the app's resources next to

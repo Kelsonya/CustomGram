@@ -4,10 +4,10 @@
 #   build-system/WGBuildResign.sh [buildNumber] [extra Make.py args...]
 #
 # Signs with Telegram's test profiles, retargeted to the configuration's bundle ID; the signing app
-# replaces the signature. The bundle ID must not be Telegram's, or the IPA installs over the official app
-# (WGConfigCheck.py stops the build). At launch the app opens the app group of the profile it was
-# re-signed with (BuildConfig.appGroupName) and keeps its data in its own subdirectory there
-# (BuildConfig.appGroupContainerURL).
+# replaces the signature. Neither the bundle ID nor the api_id/api_hash may be Telegram's own, or the
+# IPA installs over the official app / impersonates it (WGConfigCheck.py stops the build). At launch
+# the app opens the app group of the profile it was re-signed with (BuildConfig.appGroupName) and
+# keeps its data in its own subdirectory there (BuildConfig.appGroupContainerURL).
 #
 # Config: build-system/wraithgram-configuration.json; WG_RESIGN_SOURCE_CONFIG selects another one,
 #         WG_RESIGN_BUNDLE_ID overrides its bundle_id. The result is written to the gitignored

@@ -36,7 +36,7 @@ OUTPUT_DIR="build-output/ipa"
 [ -f "$CONFIG" ] || { echo "ERROR: $CONFIG is missing." >&2; exit 1; }
 [ -d "$CODESIGN/certs" ] && [ -d "$CODESIGN/profiles" ] || { echo "ERROR: $CODESIGN/{certs,profiles} is missing." >&2; exit 1; }
 # An IPA with Telegram's bundle ID installs over the official Telegram (also after re-signing on the device);
-# Telegram's api_id gets a warning.
+# Telegram's own api_id/api_hash or bundle ID stop the build.
 python3 build-system/WGConfigCheck.py "$CONFIG" --device || exit 1
 
 LOG="${WG_BUILD_LOG:-/tmp/wg-build-release.log}"
@@ -46,9 +46,8 @@ echo "build      : $BUILD_NUMBER (release_arm64)"
 echo "log        : $LOG"
 echo
 
-build-system/WGXcodeConfig.sh || exit 1
-# Patches inside submodules (rules_apple, tgcalls) — same as WGBuild.sh.
-WG_PATCHES_ONLY=1 build-system/WGBuild.sh || exit 1
+# Xcode pin (WGXcodeConfig.sh) and the in-tree vendored fixes — same as WGBuild.sh.
+WG_CONFIG="$CONFIG" WG_CONFIG_ONLY=1 build-system/WGBuild.sh || exit 1
 
 KEYCHAIN=""
 if ls "$CODESIGN"/certs/*.p12 >/dev/null 2>&1; then

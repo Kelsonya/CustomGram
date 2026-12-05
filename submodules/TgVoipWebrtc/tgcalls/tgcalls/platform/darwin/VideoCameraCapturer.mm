@@ -26,6 +26,17 @@
 
 #include "VideoCaptureView.h"
 
+// WRAITH: call masks. The bridge is Foundation + CoreVideo only and lives in
+// //Wraithgram/Features/CameraMasks:WGCallFrameBridge (a dep of this target). The
+// __has_include guard keeps the file buildable outside the app (host tools, WebRTC-only
+// builds) where the bridge is not in the include path.
+#if __has_include(<WGCallFrameBridge/WGCallFrameBridge.h>)
+#import <WGCallFrameBridge/WGCallFrameBridge.h>
+#define TGCALLS_HAS_WG_CALL_FRAME_BRIDGE 1
+#else
+#define TGCALLS_HAS_WG_CALL_FRAME_BRIDGE 0
+#endif
+
 namespace {
 
 static const int64_t kNanosecondsPerSecond = 1000000000;
@@ -577,6 +588,20 @@ static UIDeviceOrientation deviceOrientation(UIInterfaceOrientation orientation)
         }
     }
     
+    // WRAITH: masks in calls — hand the frame to the processor before it is cropped and encoded.
+    // copyProcessedPixelBuffer returns +1; the reference is released at the end of this method.
+#if TGCALLS_HAS_WG_CALL_FRAME_BRIDGE
+    CVPixelBufferRef wgProcessedPixelBuffer = NULL;
+    if ([WGCallFrameBridge hasProcessor]) {
+        wgProcessedPixelBuffer = [WGCallFrameBridge copyProcessedPixelBuffer:pixelBuffer
+                                                               isFrontCamera:usingFrontCamera
+                                                                    rotation:(int)_rotation];
+        if (wgProcessedPixelBuffer != NULL) {
+            pixelBuffer = wgProcessedPixelBuffer;
+        }
+    }
+#endif
+
     TGRTCCVPixelBuffer *rtcPixelBuffer = [[TGRTCCVPixelBuffer alloc] initWithPixelBuffer:pixelBuffer];
     rtcPixelBuffer.shouldBeMirrored = usingFrontCamera;
     rtcPixelBuffer.deviceRelativeVideoRotation = deviceRelativeVideoRotation;
@@ -699,6 +724,12 @@ static UIDeviceOrientation deviceOrientation(UIInterfaceOrientation orientation)
             }
         }
     }
+
+#if TGCALLS_HAS_WG_CALL_FRAME_BRIDGE
+    if (wgProcessedPixelBuffer != NULL) {
+        CVPixelBufferRelease(wgProcessedPixelBuffer);
+    }
+#endif
 }
 
 - (void)captureOutput:(AVCaptureOutput *)captureOutput

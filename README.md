@@ -25,6 +25,9 @@ It keeps Telegram's native iOS experience as the foundation, then adds the missi
 > [!NOTE]
 > Jerkgram 1.2.0 is the current Stable public-source release. The canonical source tag is `v1.2.0`; release artifact hashes are recorded in `JERKGRAM_RELEASE.json`.
 
+> [!IMPORTANT]
+> The `customgram` branch is an unreleased development branch: Jerkgram 1.2.0 plus the Wraithgram feature port. The 1.2.0 provenance record (`JERKGRAM_RELEASE.json`, `public-source-manifest.json`) applies to tag `v1.2.0`, not to this branch.
+
 ## Context survives
 
 Jerkgram is designed around a simple idea: deleting or editing something on the server does not always need to erase all locally observed context.

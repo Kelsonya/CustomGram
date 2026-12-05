@@ -11,7 +11,8 @@
 #   build-system/WGXcode.bazelrc   --xcode_version_config and DEVELOPER_DIR for every action,
 #                                  XCODE_VERSION for repository rules and module extensions
 # `.bazelrc` try-imports the rc file, so a checkout without it falls back to bazel's detection.
-# The strip action does not take the shell env; build-system/WGPatches/ fixes that in rules_apple.
+# The strip action inherits --action_env through the in-tree rules_apple fix
+# (apple/internal/compilation_support.bzl, use_default_shell_env).
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -88,4 +88,7 @@ swift_test(
     deps = [
         "//Wraithgram/WGCore:WGCore",
     ],
+    visibility = [
+        "//visibility:public",
+    ],
 )

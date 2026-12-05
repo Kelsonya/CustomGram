@@ -1,0 +1,99 @@
+name: Compile check (simulator)
+
+# Compiles the app for the simulator without any repository secrets or device signing. This is the
+# cheapest way to verify the vendored Wraithgram fixes (rules_apple strip action, tgcalls camera
+# hook) and the BUILD wiring on a Mac in the cloud. The template's public Telegram api_id is enough
+# for a simulator build (WGConfigCheck.py warns), so no TELEGRAM_API_* secrets are needed.
+#
+# The runner must have the Xcode from versions.json (27.1 at the time of writing). The GitHub-hosted
+# `xcode-27` label is an arm64 image with Xcode 27.1 as the default (27.2 also installed), so no local
+# Mac is needed; `xcode-27-xlarge` gives more CPU and disk. A GitHub-hosted label such as macos-26
+# only works if that image carries Xcode 27.1 (it currently does not: it stops at 26.6).
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label with Xcode from versions.json"
+        required: true
+        default: "xcode-27"
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the Xcode from versions.json
+        run: |
+          XCODE_VERSION="$(python3 -c 'import json; print(json.load(open("versions.json"))["xcode"])')"
+          XCODE_PATH="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$XCODE_PATH" ]; then
+            echo "::error::$XCODE_PATH is not on this runner. Installed: $(echo /Applications/Xcode_*.app)"
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          if [ -L /Applications/Xcode.app ] || [ ! -e /Applications/Xcode.app ]; then
+            sudo ln -sfn "$XCODE_PATH" /Applications/Xcode.app
+          fi
+          echo "XCODE_PATH=$XCODE_PATH" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Free disk space
+        run: |
+          df -h /
+          for xcode in /Applications/Xcode_*.app; do
+            [ "$(cd "$xcode" && pwd -P)" = "$(cd "$XCODE_PATH" && pwd -P)" ] || sudo rm -rf "$xcode"
+          done
+          sudo rm -rf "$HOME/Library/Android" /usr/local/share/dotnet "$HOME/.dotnet" "$HOME/hostedtoolcache" || true
+          df -h /
+
+      - name: Write the simulator configuration
+        run: |
+          python3 - <<'PY'
+          import json
+          config = json.load(open("build-system/wraithgram-configuration.example.json"))
+          config.pop("_warning", None)
+          # Not Telegram's bundle ID; a simulator build does not install over anything.
+          config["bundle_id"] = "com.example.customgram.sim"
+          json.dump(config, open("build-system/wraithgram-configuration.json", "w"), indent=2)
+          PY
+
+      - name: Build for the simulator
+        env:
+          WG_BAZEL_CACHE: ""
+          WG_BUILD_LOG: ${{ runner.temp }}/wg-build.log
+        run: build-system/WGBuild.sh
+
+      - name: Host unit tests (Wraithgram)
+        run: |
+          BAZEL="$(ls -1 build-input/bazel-* 2>/dev/null | head -1)"
+          if [ -z "$BAZEL" ]; then
+            echo "::error::no bazel binary under build-input after the build"
+            exit 1
+          fi
+          "$BAZEL" test \
+            //Wraithgram/WGCore:WGCoreTests \
+            //Wraithgram/WGSettingsUI:WGSettingsUIModelTests \
+            //Wraithgram/Features/Shared:WGFeaturesSharedTests \
+            //Wraithgram/Features/AntiDelete:WGAntiDeleteTests \
+            //Wraithgram/Features/Appearance:WGAppearanceChoicesTests \
+            //Wraithgram/Features/CallsMedia:WGCallRecordingModeTests \
+            //Wraithgram/Features/Interface:WGAvatarCornersTests \
+            //Wraithgram/Features/Messages:WGMessagesTests \
+            //Wraithgram/Features/RegDate:WGRegDateTests \
+            --test_output=errors
+
+      - name: Upload the build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log
+          path: ${{ runner.temp }}/wg-build.log
+          retention-days: 3
+          if-no-files-found: ignore

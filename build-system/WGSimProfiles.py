@@ -6,8 +6,9 @@
 The simulator does not check signatures, but rules_apple refuses a profile whose ExpirationDate
 is in the past. Telegram's fake profiles (build-system/fake-codesigning) expired on 2026-10-30.
 This writes DEST/profiles with each profile's ExpirationDate moved 10 years ahead, re-wrapped as
-CMS with a throwaway self-signed key (the content is all the build reads), and copies
-SOURCE/certs as is. Used by WGBuild.sh only; device builds keep real profiles.
+CMS with a throwaway self-signed key (the content is all the build reads), and copies SOURCE/certs
+as is. Used by WGBuild.sh for the simulator and by WGBuildResign.sh for the IPA that is re-signed on
+the device; distribution builds (WGBuildRelease.sh) keep real profiles.
 
 With BUNDLE_ID, every "ph.telegra.Telegraph" in the profiles' entitlements (application identifiers,
 the app group, iCloud containers) becomes BUNDLE_ID. WGBuildResign.sh uses this for an IPA that is

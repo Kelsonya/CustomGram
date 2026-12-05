@@ -4,7 +4,7 @@
 # a workflow artifact (kept for a few days), never as a release.
 #
 # Your keys: repository secrets TELEGRAM_API_ID and TELEGRAM_API_HASH (from https://my.telegram.org).
-# Without them the build uses Telegram's own public values from the template and warns about it.
+# They are required: a device IPA must not be built with Telegram's own api_id 8 / api_hash.
 #
 # Telegram is a large build and the standard runner is small (3 cores, 7 GB of memory): a test run on
 # xcode-27 took about 1 hour 20 minutes. The job stops after 6 hours.
@@ -36,8 +36,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+        # The snapshot vendors its submodules as plain files (no gitlinks), so there is
+        # nothing for actions/checkout to initialise here.
 
       - name: Select the Xcode from versions.json
         run: |
@@ -79,7 +79,8 @@ jobs:
               config["api_id"] = os.environ["API_ID"]
               config["api_hash"] = os.environ["API_HASH"]
           else:
-              print("::warning::TELEGRAM_API_ID / TELEGRAM_API_HASH secrets are not set: building with Telegram's own api_id 8.")
+              print("::error::TELEGRAM_API_ID / TELEGRAM_API_HASH secrets are not set. A device IPA must use your own credentials from https://my.telegram.org.")
+              raise SystemExit(1)
           config["bundle_id"] = os.environ["BUNDLE_ID"].strip()
           json.dump(config, open("build-system/wraithgram-configuration.json", "w"), indent=2)
           PY
@@ -90,6 +91,26 @@ jobs:
           WG_BUILD_LOG: ${{ runner.temp }}/wg-build.log
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: build-system/WGBuildResign.sh "$BUILD_NUMBER"
+
+      - name: Host unit tests (Wraithgram)
+        run: |
+          BAZEL="$(ls -1 build-input/bazel-* 2>/dev/null | head -1)"
+          if [ -z "$BAZEL" ]; then
+            echo "::error::no bazel binary under build-input after the build"
+            exit 1
+          fi
+          echo "bazel: $BAZEL"
+          "$BAZEL" test \
+            //Wraithgram/WGCore:WGCoreTests \
+            //Wraithgram/WGSettingsUI:WGSettingsUIModelTests \
+            //Wraithgram/Features/Shared:WGFeaturesSharedTests \
+            //Wraithgram/Features/AntiDelete:WGAntiDeleteTests \
+            //Wraithgram/Features/Appearance:WGAppearanceChoicesTests \
+            //Wraithgram/Features/CallsMedia:WGCallRecordingModeTests \
+            //Wraithgram/Features/Interface:WGAvatarCornersTests \
+            //Wraithgram/Features/Messages:WGMessagesTests \
+            //Wraithgram/Features/RegDate:WGRegDateTests \
+            --test_output=errors
 
       - name: Upload the IPA
         uses: actions/upload-artifact@v4

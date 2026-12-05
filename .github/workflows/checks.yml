@@ -1,0 +1,29 @@
+name: Repository checks
+
+# Fast checks that need no Xcode, Bazel or network: the theme is the vendored Wraithgram wiring
+# (the two fixes that used to be gitignored patches), the default test suite, and the
+# build-system Python tests. The full macOS build stays in build.yml.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-system:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Wraithgram build preflight
+        run: python3 build-system/WGPreflight.py
+
+      - name: Build-system unit tests
+        run: python3 -m unittest discover -s build-system/Make/tests -v

@@ -5,7 +5,7 @@
 #
 # Config: build-system/wraithgram-configuration.json (gitignored, holds api_id / api_hash /
 # team_id; the committed template is wraithgram-configuration.example.json, with Telegram's own
-# public values, enough for the simulator; WGConfigCheck.py warns about them).
+# public values, enough for the simulator; WGConfigCheck.py warns about them and stops a device build).
 # Signing: the simulator ignores signatures, but Make.py still resolves aps-environment from a
 # profile whose application-identifier is <team_id>.<bundle_id>. The fake profiles are issued for
 # ph.telegra.Telegraph, so the Wraithgram profiles (build-system/wraithgram-codesigning, gitignored)
@@ -17,7 +17,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-CONFIG="build-system/wraithgram-configuration.json"
+CONFIG="${WG_CONFIG:-build-system/wraithgram-configuration.json}"
 [ -f "$CONFIG" ] || { echo "ERROR: $CONFIG is missing — copy wraithgram-configuration.example.json and fill in the keys." >&2; exit 1; }
 python3 build-system/WGConfigCheck.py "$CONFIG" || exit 1
 
@@ -38,26 +38,17 @@ echo
 
 build-system/WGXcodeConfig.sh || exit 1
 
-# Our changes inside submodules live as patches (a submodule commit would point at nothing upstream).
-# Each is applied once per checkout; an already-applied patch is left alone.
-apply_patch() {
-    local dir="$1" patch="$2"
-    local abs_patch
-    abs_patch="$(pwd)/$patch"
-    if git -C "$dir" apply --check "$abs_patch" 2>/dev/null; then
-        git -C "$dir" apply "$abs_patch" && echo "patched    : $dir ($patch)"
-    elif ! git -C "$dir" apply --reverse --check "$abs_patch" 2>/dev/null; then
-        echo "ERROR: $patch neither applies nor is already applied — $dir changed, update the patch." >&2
-        exit 1
-    fi
-}
-# rules_apple's strip action ignores --action_env (see WGXcodeConfig.sh).
-apply_patch build-system/bazel-rules/rules_apple build-system/WGPatches/rules_apple-strip-shell-env.patch
-# Masks and the virtual camera in calls (W3-2): the frame hook in tgcalls' camera capturer.
-apply_patch submodules/TgVoipWebrtc/tgcalls build-system/WGPatches/tgcalls-call-camera-masks.patch
+# The two vendored fixes that used to live in build-system/WGPatches/ are part of the tree now
+# (the snapshot vendors its submodules; there are no gitlinks to apply a patch against):
+#   * rules_apple: the strip action inherits --action_env (DEVELOPER_DIR), see
+#     apple/internal/compilation_support.bzl;
+#   * tgcalls: the camera capturer hands every frame to WGCallFrameBridge, see
+#     tgcalls/platform/darwin/VideoCameraCapturer.mm.
+# Re-apply both after an upstream sync (docs/ios/upstream-sync.md) — otherwise the sync takes the
+# upstream files and call masks / the Xcode pin silently stop working.
 
-# WGBuildRelease.sh reuses the patch step only.
-[ "${WG_PATCHES_ONLY:-0}" = "1" ] && exit 0
+# WGBuildRelease.sh reuses only the Xcode pin above.
+[ "${WG_CONFIG_ONLY:-0}" = "1" ] && exit 0
 if [ "$SIM_PROFILES" = "1" ]; then
     # The test profiles are Telegram's (team C67CF9S4VU, ph.telegra.Telegraph): retarget them to the
     # configuration's bundle ID and build with a copy of the configuration that names their team.

@@ -2,6 +2,12 @@
 
 This guide describes the public build contract for Jerkgram Stable source snapshots.
 
+> [!NOTE]
+> This document describes the Jerkgram 1.2.0 Stable snapshot. The `customgram` branch is an
+> unreleased development branch (Jerkgram 1.2.0 plus the Wraithgram feature port); its build
+> entry points, its vendored submodules and its `api_id` requirement are in
+> [`customgram-merge.md`](customgram-merge.md).
+
 ## Base
 
 ```text
@@ -26,6 +32,8 @@ You are expected to provide your own:
 - bundle identifiers and Apple configuration appropriate to your build.
 
 The public repository does not provide personal certificates, provisioning profiles, private keys, user sessions or private secrets.
+
+For the `customgram` branch, device builds enforce the Telegram credentials and bundle ID: `build-system/WGConfigCheck.py --device` stops if the configuration still uses Telegram's own `api_id`/`api_hash` or bundle ID.
 
 ## High-level flow
 

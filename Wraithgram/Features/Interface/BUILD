@@ -131,4 +131,7 @@ swift_test(
     copts = [
         "-warnings-as-errors",
     ],
+    visibility = [
+        "//visibility:public",
+    ],
 )

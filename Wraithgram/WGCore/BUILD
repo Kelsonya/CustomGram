@@ -50,4 +50,7 @@ swift_test(
     deps = [
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
     ],
+    visibility = [
+        "//visibility:public",
+    ],
 )

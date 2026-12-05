@@ -33,7 +33,7 @@ source ~/.zshrc 2>/dev/null; python3 build-system/Make/Make.py --overrideXcodeVe
  --gitCodesigningType development --gitCodesigningUseCurrent --target //submodules/TextFormat:TextFormatTests
 ```
 
-An `ios_unit_test` here needs an `ios_test_runner` pinned to a real device/OS (e.g. `iPhone 17` / `26.5`) — the default runner picks an invalid device and the test process exits 15. **Run targets via `--target`, not the default suite:** `Tests/AllTests` references a dangling `//submodules/TgVoipWebrtc:TgCallsTests`, so the default fails to build until that suite is repaired.
+An `ios_unit_test` here needs an `ios_test_runner` pinned to a real device/OS (e.g. `iPhone 17` / `26.5`) — the default runner picks an invalid device and the test process exits 15. The default `Tests/AllTests` suite aggregates the Wraithgram host tests (pure Foundation/model tests: no simulator, no runner); app-side `ios_unit_test`s are still run individually via `--target`.
 
 **A failing iOS test run must not sit in `simctl diagnose`** for up to 10 minutes after its last test:
 `MODULE.bazel` patches xctestrunner so that it does not (why, and what the patch changes:
