@@ -68,7 +68,7 @@ jobs:
         env:
           WG_BAZEL_CACHE: ""
           WG_BUILD_LOG: ${{ runner.temp }}/wg-build.log
-        run: build-system/WGBuild.sh
+        run: bash build-system/WGBuild.sh
 
       - name: Host unit tests (Wraithgram)
         run: |

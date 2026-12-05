@@ -36,7 +36,7 @@ echo "signing    : $CODESIGN"
 echo "log        : $LOG"
 echo
 
-build-system/WGXcodeConfig.sh || exit 1
+bash build-system/WGXcodeConfig.sh || exit 1
 
 # The two vendored fixes that used to live in build-system/WGPatches/ are part of the tree now
 # (the snapshot vendors its submodules; there are no gitlinks to apply a patch against):

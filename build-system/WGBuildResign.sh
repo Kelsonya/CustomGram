@@ -40,7 +40,7 @@ python3 build-system/WGConfigCheck.py "$CONFIG" --device || exit 1
 BUNDLE_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["bundle_id"])' "$CONFIG")"
 python3 build-system/WGSimProfiles.py build-system/fake-codesigning "$CODESIGN" "$BUNDLE_ID" || exit 1
 
-WG_CONFIG="$CONFIG" WG_CODESIGN="$CODESIGN" build-system/WGBuildRelease.sh "$BUILD_NUMBER" "$@"
+WG_CONFIG="$CONFIG" WG_CODESIGN="$CODESIGN" bash build-system/WGBuildRelease.sh "$BUILD_NUMBER" "$@"
 status=$?
 if [ "$status" = "0" ]; then
     mv -f build-output/ipa/Wraithgram.ipa build-output/ipa/Wraithgram-for-resign.ipa

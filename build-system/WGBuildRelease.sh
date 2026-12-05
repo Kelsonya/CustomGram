@@ -47,7 +47,7 @@ echo "log        : $LOG"
 echo
 
 # Xcode pin (WGXcodeConfig.sh) and the in-tree vendored fixes — same as WGBuild.sh.
-WG_CONFIG="$CONFIG" WG_CONFIG_ONLY=1 build-system/WGBuild.sh || exit 1
+WG_CONFIG="$CONFIG" WG_CONFIG_ONLY=1 bash build-system/WGBuild.sh || exit 1
 
 KEYCHAIN=""
 if ls "$CODESIGN"/certs/*.p12 >/dev/null 2>&1; then

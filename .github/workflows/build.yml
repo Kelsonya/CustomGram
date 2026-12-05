@@ -90,7 +90,7 @@ jobs:
           WG_BAZEL_CACHE: ""
           WG_BUILD_LOG: ${{ runner.temp }}/wg-build.log
           BUILD_NUMBER: ${{ inputs.build_number }}
-        run: build-system/WGBuildResign.sh "$BUILD_NUMBER"
+        run: bash build-system/WGBuildResign.sh "$BUILD_NUMBER"
 
       - name: Host unit tests (Wraithgram)
         run: |

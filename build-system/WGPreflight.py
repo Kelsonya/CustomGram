@@ -13,11 +13,28 @@ macOS build. This script is the fast gate; it needs no Xcode, Bazel or network.
 Exit status: 0 = all checks passed, 1 = at least one is missing.
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ERRORS = []
+
+
+def git_mode(relative):
+    """The mode recorded in the index, e.g. 100755. None when git is unavailable."""
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "-s", "--", relative],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    fields = result.stdout.split()
+    return fields[0] if result.returncode == 0 and fields else None
 
 
 def read(relative):
@@ -43,6 +60,22 @@ def main():
             "apply_patch " not in text or patches.is_dir(),
             "build-system/{}: calls apply_patch but build-system/WGPatches/ is missing".format(name),
         )
+
+    # 1b. The scripts are executed directly by docs and by each other; a Windows checkout/commit
+    # can silently turn 100755 into 100644 and then GitHub Actions fails with "Permission denied".
+    for relative in (
+        "build-system/WGBuild.sh",
+        "build-system/WGBuildRelease.sh",
+        "build-system/WGBuildResign.sh",
+        "build-system/WGXcodeConfig.sh",
+        "build-system/WGUpstreamSync.sh",
+        "build-system/WGConfigCheck.py",
+        "build-system/WGSimProfiles.py",
+        "build-system/WGPreflight.py",
+    ):
+        mode = git_mode(relative)
+        if mode is not None:
+            check(mode == "100755", "{}: git mode is {}, expected 100755".format(relative, mode))
 
     # 2. rules_apple: the strip action must inherit --action_env (DEVELOPER_DIR).
     rules_apple = "build-system/bazel-rules/rules_apple/apple/internal/compilation_support.bzl"
