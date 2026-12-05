@@ -64,6 +64,19 @@ jobs:
           json.dump(config, open("build-system/wraithgram-configuration.json", "w"), indent=2)
           PY
 
+      - name: Prefetch Bazel (retry)
+        run: |
+          BAZEL_VERSION="$(python3 -c 'import json; print(json.load(open("versions.json"))["bazel"].split(":")[0])')"
+          BAZEL="build-input/bazel-${BAZEL_VERSION}-darwin-arm64"
+          mkdir -p build-input
+          if [ ! -x "$BAZEL" ]; then
+            curl -fL --retry 8 --retry-all-errors --retry-delay 3 --connect-timeout 15 \
+              -o "$BAZEL" \
+              "https://github.com/bazelbuild/bazel/releases/download/${BAZEL_VERSION}/bazel-${BAZEL_VERSION}-darwin-arm64"
+            chmod +x "$BAZEL"
+          fi
+          "$BAZEL" --version
+
       - name: Build for the simulator
         env:
           WG_BAZEL_CACHE: ""
