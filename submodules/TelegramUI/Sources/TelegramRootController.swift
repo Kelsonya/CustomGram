@@ -413,7 +413,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         controllers.append(self.chatListController!)
         controllers.append(self.accountSettingsController!)
         // WRAITH: features may reorder, hide or add tabs (WGRootHooks.tabControllers)
-        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: self.contactsController!, calls: showCallsTab ? self.callListController : nil, chatList: self.chatListController!, settings: self.accountSettingsController!))
+        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: self.contactsController, calls: showCallsTab ? self.callListController : nil, chatList: self.chatListController!, settings: self.accountSettingsController!))
 
         // A removed selected tab would otherwise fall back to index 0: select Chats instead.
         var selectedIndex: Int?

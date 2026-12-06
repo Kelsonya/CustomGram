@@ -60,13 +60,14 @@ public enum WGLifecycleHooks {
 /// own edits in TabBarUI (not a frozen module).
 public struct WGRootTabContext {
     public let context: AccountContext
-    /// Telegram's controllers, for identification (`===`).
-    public let contacts: ViewController
+    /// Telegram's controllers, for identification (`===`). The contacts tab is optional: a hidden
+    /// tab or an account without it creates no controller.
+    public let contacts: ViewController?
     public let calls: ViewController?
     public let chatList: ViewController
     public let settings: ViewController
 
-    public init(context: AccountContext, contacts: ViewController, calls: ViewController?, chatList: ViewController, settings: ViewController) {
+    public init(context: AccountContext, contacts: ViewController?, calls: ViewController?, chatList: ViewController, settings: ViewController) {
         self.context = context
         self.contacts = contacts
         self.calls = calls
