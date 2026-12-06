@@ -166,6 +166,7 @@ enum WGRoundVideoImportHandler {
             cropRotation: 0.0,
             cropMirroring: false,
             cropOrientation: nil,
+            cropPerspective: .zero,
             gradientColors: nil,
             videoTrimRange: WGRoundVideoImportHandler.clampedRange(trimRange, duration: duration),
             videoBounce: false,
