@@ -5,8 +5,9 @@ source snapshot (`v1.2.0`, Telegram-iOS 13.2); entries describe what CustomGram 
 
 ## v13.2-cg.1 — 2026-12-13
 
-First CustomGram release record. The device IPA and its hashes are filled in when the
-re-signing build is published; until then `status` stays `pre-release`.
+First CustomGram release record. The device IPA (re-sign package, build 1) was built from this
+tag by the `Build IPA for re-signing` workflow (run 49123748887) and its SHA-256 is recorded in
+`CUSTOMGRAM_RELEASE.json`; `status` stays `pre-release` until the IPA is published as a release asset.
 
 ### Added
 

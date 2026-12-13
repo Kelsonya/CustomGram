@@ -6,7 +6,7 @@
   "status": "pre-release",
   "customgramVersion": "13.2-cg.1",
   "releaseTag": "v13.2-cg.1",
-  "buildNumber": null,
+  "buildNumber": 1,
   "upstream": {
     "repository": "TelegramMessenger/Telegram-iOS",
     "tag": "release-13.2",
@@ -19,7 +19,7 @@
   },
   "ipa": {
     "filename": "CustomGram-13.2-cg.1.ipa",
-    "sha256": null
+    "sha256": "df9e544b9ab7bea27680fdd3669497289d621766abd8d06ab9412291560c9ce8"
   },
   "sourceSnapshot": {
     "filename": null,
