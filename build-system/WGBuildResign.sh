@@ -16,7 +16,7 @@
 # Output: build-output/ipa/CustomGram-for-resign.ipa
 
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 BUILD_NUMBER="${1:-1}"
 [ $# -gt 0 ] && shift
@@ -40,10 +40,7 @@ python3 build-system/WGConfigCheck.py "$CONFIG" --device || exit 1
 BUNDLE_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["bundle_id"])' "$CONFIG")"
 python3 build-system/WGSimProfiles.py build-system/fake-codesigning "$CODESIGN" "$BUNDLE_ID" || exit 1
 
-WG_CONFIG="$CONFIG" WG_CODESIGN="$CODESIGN" bash build-system/WGBuildRelease.sh "$BUILD_NUMBER" "$@"
-status=$?
-if [ "$status" = "0" ]; then
-    mv -f build-output/ipa/CustomGram.ipa build-output/ipa/CustomGram-for-resign.ipa
-    echo "IPA for re-signing: build-output/ipa/CustomGram-for-resign.ipa (bundle ID $BUNDLE_ID)"
-fi
-exit "$status"
+# Publish directly to the resign path; never consume or overwrite a release IPA.
+WG_FOR_RESIGN=1 WG_CONFIG="$CONFIG" WG_CODESIGN="$CODESIGN" \
+    bash build-system/WGBuildRelease.sh "$BUILD_NUMBER" "$@" || exit $?
+echo "IPA for re-signing: build-output/ipa/CustomGram-for-resign.ipa (bundle ID $BUNDLE_ID)"

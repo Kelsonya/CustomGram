@@ -24,7 +24,7 @@
 # are imported too), and the search list is restored afterwards.
 
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 BUILD_NUMBER="${1:-}"
 [ -n "$BUILD_NUMBER" ] || { echo "usage: $0 <buildNumber> [extra Make.py args...]" >&2; exit 2; }
@@ -81,28 +81,33 @@ if ls "$CODESIGN"/certs/*.p12 >/dev/null 2>&1; then
     echo "keychain   : $KEYCHAIN (until the build ends)"
 fi
 
-mkdir -p "$OUTPUT_DIR"
-# Bazel's disk cache: WG_BAZEL_CACHE moves it, an empty value turns it off (CI, a small disk).
-CACHE_ARGS=()
-CACHE_DIR="${WG_BAZEL_CACHE-$HOME/telegram-bazel-cache}"
-[ -n "$CACHE_DIR" ] && CACHE_ARGS=(--cacheDir "$CACHE_DIR")
-python3 build-system/Make/Make.py --overrideXcodeVersion \
-    "${CACHE_ARGS[@]+"${CACHE_ARGS[@]}"}" \
-    build \
-    --configurationPath "$CONFIG" \
-    --codesigningInformationPath "$CODESIGN" \
-    --buildNumber="$BUILD_NUMBER" --configuration=release_arm64 \
-    --outputBuildArtifactsPath "$OUTPUT_DIR" \
-    "$@" 2>&1 | tee "$LOG"
+# Isolate Make.py output and its cleanup from previous runs and the keychain trap.
+(
+    mkdir -p "$OUTPUT_DIR" || exit 1
+    STAGE="$(mktemp -d "$OUTPUT_DIR/.build.XXXXXXXX")" || exit 1
+    trap 'rm -rf -- "$STAGE"' EXIT
+    IPA="$OUTPUT_DIR/CustomGram.ipa"
+    if [ "${WG_FOR_RESIGN:-0}" = 1 ]; then IPA="$OUTPUT_DIR/CustomGram-for-resign.ipa"; fi
 
-status=${PIPESTATUS[0]}
-echo
-if [ "$status" = "0" ] && [ -f "$OUTPUT_DIR/Telegram.ipa" ]; then
-    mv -f "$OUTPUT_DIR/Telegram.ipa" "$OUTPUT_DIR/CustomGram.ipa"
-    echo "BUILD OK: $OUTPUT_DIR/CustomGram.ipa"
-else
-    echo "BUILD FAILED (exit $status) — errors:"
-    grep -E "^ERROR:|error: " "$LOG" | head -20
-    [ "$status" = "0" ] && status=1
-fi
-exit "$status"
+    # Bazel's disk cache: WG_BAZEL_CACHE moves it, an empty value turns it off (CI, a small disk).
+    CACHE_ARGS=()
+    CACHE_DIR="${WG_BAZEL_CACHE-$HOME/telegram-bazel-cache}"
+    [ -n "$CACHE_DIR" ] && CACHE_ARGS=(--cacheDir "$CACHE_DIR")
+    python3 build-system/Make/Make.py --overrideXcodeVersion \
+        "${CACHE_ARGS[@]+"${CACHE_ARGS[@]}"}" \
+        build \
+        --configurationPath "$CONFIG" \
+        --codesigningInformationPath "$CODESIGN" \
+        --buildNumber="$BUILD_NUMBER" --configuration=release_arm64 \
+        "$@" --outputBuildArtifactsPath "$STAGE" 2>&1 | tee "$LOG"
+
+    status=$?
+    echo
+    if [ "$status" != 0 ]; then
+        echo "BUILD FAILED (exit $status) — errors:" >&2
+        grep -E "^ERROR:|error: " "$LOG" | head -20 >&2
+        exit "$status"
+    fi
+    python3 build-system/CustomGramIPA.py "$STAGE" "$IPA" "$BUILD_NUMBER" || exit 1
+    echo "BUILD OK: $IPA"
+)
