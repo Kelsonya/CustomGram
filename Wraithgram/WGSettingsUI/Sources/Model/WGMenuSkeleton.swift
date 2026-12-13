@@ -106,7 +106,6 @@ extension WGMenuTabID {
     public static let swiftgramPro = WGMenuTabID("swiftgram.pro")
     // More
     public static let moreVpn = WGMenuTabID("more.vpn")
-    public static let moreFakeGifts = WGMenuTabID("more.fakeGifts")
     public static let moreWraithgramSettings = WGMenuTabID("more.wraithgramSettings")
     public static let moreAbout = WGMenuTabID("more.about")
 }
@@ -193,7 +192,6 @@ private func wgSkeletonTabs() -> [WGSkeletonTab] {
         WGSkeletonTab(id: .swiftgramPro, section: .moreTabs, order: 350, title: { WGStrings.Menu.Tab.Swiftgram.pro }, info: { WGStrings.Menu.Tab.Swiftgram.proInfo }, icon: .bundle("Chat/Context Menu/Stars"), emoji: "⭐️"),
 
         WGSkeletonTab(id: .moreVpn, section: .moreTabs, order: 100, title: { WGStrings.Menu.Tab.More.vpn }, info: { WGStrings.Menu.Tab.More.vpnInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🛡"),
-        WGSkeletonTab(id: .moreFakeGifts, section: .moreTabs, order: 300, title: { WGStrings.Menu.Tab.More.fakeGifts }, info: { WGStrings.Menu.Tab.More.fakeGiftsInfo }, icon: .bundle("Chat/Context Menu/Gift"), emoji: "🎁"),
         WGSkeletonTab(id: .moreWraithgramSettings, section: .moreTabs, order: 400, title: { WGStrings.Menu.Tab.More.wraithgramSettings }, info: { WGStrings.Menu.Tab.More.wraithgramSettingsInfo }, icon: .bundle("Chat/Context Menu/Settings"), emoji: "⚙️"),
         WGSkeletonTab(id: .moreAbout, section: .moreTabs, order: 500, title: { WGStrings.Menu.Tab.More.about }, info: { WGStrings.Menu.Tab.More.aboutInfo }, icon: .bundle("Chat/Context Menu/Info"), emoji: "👻")
     ]
