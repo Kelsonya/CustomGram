@@ -1,8 +1,8 @@
 {
-  "core.import.invalidFormat": "This is not a Wraithgram settings file, or the file is damaged.",
-  "core.import.unsupportedVersion": "This file was made by a newer version of Wraithgram (format {version}). Update the app to import it.",
+  "core.import.invalidFormat": "This is not a CustomGram settings file, or the file is damaged.",
+  "core.import.unsupportedVersion": "This file was made by a newer version of CustomGram (format {version}). Update the app to import it.",
   "core.language.followTelegram": "Same as Telegram",
   "core.languageNativeName": "English",
   "core.requiresRestart": "Restart required",
-  "core.requiresRestartFooter": "The change applies after Wraithgram restarts."
+  "core.requiresRestartFooter": "The change applies after CustomGram restarts."
 }

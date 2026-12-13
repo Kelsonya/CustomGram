@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Wraithgram build preflight
+      - name: CustomGram build preflight
         run: python3 build-system/WGPreflight.py
 
       - name: Build-system unit tests

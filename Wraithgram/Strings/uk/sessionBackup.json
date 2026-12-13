@@ -18,7 +18,7 @@
   "sessionBackup.menu.title": "Бекап акаунтів",
   "sessionBackup.notice": "Сесії зберігаються в Keychain цього пристрою й ніколи його не залишають. Щоб вони збереглися під час відновлення пристрою з копії, копія iOS має бути зашифрована.",
   "sessionBackup.removeFromApp.confirm": "Видалити",
-  "sessionBackup.removeFromApp.text": "Сесію {name} БУДЕ ВИДАЛЕНО з Wraithgram. Сесія залишиться активною, щоб ви могли відновити її пізніше. Перед цим копія збережеться в Keychain.",
+  "sessionBackup.removeFromApp.text": "Сесію {name} БУДЕ ВИДАЛЕНО з CustomGram. Сесія залишиться активною, щоб ви могли відновити її пізніше. Перед цим копія збережеться в Keychain.",
   "sessionBackup.removeFromApp.title": "Видалити акаунт із застосунку?",
   "sessionBackup.result.backedUp": "Збережено: {count}",
   "sessionBackup.result.failed": "Не вдалося записати в Keychain",

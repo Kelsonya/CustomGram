@@ -405,6 +405,8 @@ class ThemeSettingsAppIconItemNode: ListViewItemNode, ItemListItemNode {
                             var name = "Icon"
                             var bordered = true
                             switch icon.name {
+        case "CustomGram":
+            name = "CustomGram"
         case "JerkgramGlassReveal":
             name = "Glass Reveal"
         case "JerkgramGlassSolid":

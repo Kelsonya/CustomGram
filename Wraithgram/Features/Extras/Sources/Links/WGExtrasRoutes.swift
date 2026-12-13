@@ -5,13 +5,13 @@ import WGCore
 import WGHooks
 
 /// Shortcut links (Swiftgram's `tg://sg/…` routes, the ones a user has a use for):
-/// `wraithgram://contacts` (also `wg://contacts`) opens the contacts, `wraithgram://ios_settings` the
-/// app's page in the iOS Settings. Handy for Shortcuts and widgets. `wraithgram://settings` (the menu)
+/// `customgram://contacts` (also `wg://contacts`) opens the contacts, `customgram://ios_settings` the
+/// app's page in the iOS Settings. Handy for Shortcuts and widgets. `customgram://settings` (the menu)
 /// is WGSettingsUI's own.
 enum WGExtrasRoutes {
     static func register() {
         WGLifecycleHooks.openURL.register({ url, context, _ in
-            guard let scheme = url.scheme?.lowercased(), scheme == "wraithgram" || scheme == "wg" else {
+            guard let scheme = url.scheme?.lowercased(), scheme == "customgram" || scheme == "wraithgram" || scheme == "wg" else {
                 return false
             }
             switch url.host?.lowercased() ?? "" {

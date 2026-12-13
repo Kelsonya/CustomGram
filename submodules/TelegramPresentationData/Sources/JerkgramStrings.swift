@@ -396,7 +396,7 @@ public struct JerkgramStrings {
     }
 
     private static let english: [JerkgramStringKey: String] = [
-        .settingsTitle: "Jerkgram",
+        .settingsTitle: "CustomGram",
         .basicFunctions: "Basic Functions",
         .ghostMode: "Ghost Mode",
         .messages: "Messages",
@@ -444,7 +444,7 @@ public struct JerkgramStrings {
         .deletedReplies: "Deleted Replies",
         .portableReply: "Portable Reply",
         .saveDeletedMedia: "Save Deleted Media",
-        .portableReplyHint: "The reply is materialized only after Send. Media is kept only in Jerkgram's internal cache: up to 1 GB for 30 days; if bytes are unavailable, a text fallback is used.",
+        .portableReplyHint: "The reply is materialized only after Send. Media is kept only in CustomGram's internal cache: up to 1 GB for 30 days; if bytes are unavailable, a text fallback is used.",
 
         .protectionEnabled: "Bypass Protection",
         .shareFromGallery: "Share from Gallery",
@@ -461,7 +461,7 @@ public struct JerkgramStrings {
         .oneTimeSave: "Save One-Time Media",
         .oneTimeMedia: "One-Time Media",
         .storySave: "Save Stories",
-        .appearancePlaceholder: "Jerkgram appearance settings will be added here.",
+        .appearancePlaceholder: "CustomGram appearance settings will be added here.",
         .profileBackground: "Profile Background",
         .profileBackgroundEffect: "Profile Background Effect",
         .blurProfileAvatar: "Blur Profile Avatar",
@@ -470,13 +470,13 @@ public struct JerkgramStrings {
         .colorTint: "Color Tint",
         .reducedBlur: "Reduced Blur",
         .animatedBackgroundHint: "The video avatar loops and uses Telegram's cache. In Low Power Mode or with Reduced Blur, a static frame is used.",
-        .profileEffectDisabledHint: "When the main effect is disabled, Jerkgram creates no additional profile views, observers, or image/palette pipeline. New values apply the next time the profile opens.",
+        .profileEffectDisabledHint: "When the main effect is disabled, CustomGram creates no additional profile views, observers, or image/palette pipeline. New values apply the next time the profile opens.",
         .other: "Other",
         .interface: "Interface",
         .messageSeconds: "Message Seconds",
         .hideMyPhone: "Hide My Phone Number",
         .showRamUnderClock: "Show RAM Under Clock",
-        .hidePhoneHint: "Your phone number is hidden only locally in Jerkgram. Profile editing and number changing remain available.",
+        .hidePhoneHint: "Your phone number is hidden only locally in CustomGram. Profile editing and number changing remain available.",
         .presenceHistoryEmpty: "Presence history is empty",
         .knownUsersNoData: "Known users: no data",
         .recentEvents: "Recent Events",
@@ -510,8 +510,8 @@ public struct JerkgramStrings {
 
         .importSettings: "Import Settings",
         .exportSettings: "Export Settings",
-        .importArchive: "Import Jerkgram Archive",
-        .exportArchive: "Export Jerkgram Archive",
+        .importArchive: "Import CustomGram Archive",
+        .exportArchive: "Export CustomGram Archive",
 
         .sendStyleNormal: "Normal",
         .sendStyleBold: "Bold",
@@ -522,7 +522,7 @@ public struct JerkgramStrings {
         .sendStyleSpoiler: "Spoiler",
         .sendStyleExamplePrefix: "Example: ",
         .sendStyleExampleBody: "this is how your text will look",
-        .community: "Jerkgram Community",
+        .community: "CustomGram Community",
         .communityHint: "News, builds and updates",
         .copyExtensionDiagnostics: "Copy Extension Diagnostics",
         .communityLoading: "Loading channel…",
@@ -536,7 +536,7 @@ public struct JerkgramStrings {
     ]
 
     private static let russian: [JerkgramStringKey: String] = [
-        .settingsTitle: "Jerkgram",
+        .settingsTitle: "CustomGram",
         .basicFunctions: "Основные функции",
         .ghostMode: "Режим призрака",
         .messages: "Сообщения",
@@ -551,7 +551,7 @@ public struct JerkgramStrings {
         .mediaAndStories: "Медиа и истории",
         .appearance: "Оформление",
         .debugResearch: "Отладка / Исследования",
-        .about: "О Jerkgram",
+        .about: "О CustomGram",
 
         .profileCard: "Карточка профиля",
         .showIds: "Показывать ID",
@@ -584,7 +584,7 @@ public struct JerkgramStrings {
         .deletedReplies: "Удалённые ответы",
         .portableReply: "Переносимый ответ",
         .saveDeletedMedia: "Сохранять удалённые медиа",
-        .portableReplyHint: "Ответ создаётся после отправки. Медиа хранится во внутреннем кэше Jerkgram до 30 дней, не более 1 ГБ. Если файл недоступен, отправляется текст.",
+        .portableReplyHint: "Ответ создаётся после отправки. Медиа хранится во внутреннем кэше CustomGram до 30 дней, не более 1 ГБ. Если файл недоступен, отправляется текст.",
 
         .protectionEnabled: "Включить обход защиты",
         .shareFromGallery: "Поделиться из галереи",
@@ -601,7 +601,7 @@ public struct JerkgramStrings {
         .oneTimeSave: "Сохранение одноразовых медиа",
         .oneTimeMedia: "Одноразовые медиа",
         .storySave: "Сохранение историй",
-        .appearancePlaceholder: "Настройки оформления Jerkgram будут добавляться в этот раздел.",
+        .appearancePlaceholder: "Настройки оформления CustomGram будут добавляться в этот раздел.",
         .profileBackground: "Фон профиля",
         .profileBackgroundEffect: "Эффект фона профиля",
         .blurProfileAvatar: "Размывать аватар в профиле",
@@ -610,13 +610,13 @@ public struct JerkgramStrings {
         .colorTint: "Цветовой оттенок",
         .reducedBlur: "Облегчённое размытие",
         .animatedBackgroundHint: "Видеоаватар зацикливается и использует кэш Telegram. В режиме энергосбережения или облегчённого размытия используется статический кадр.",
-        .profileEffectDisabledHint: "Когда главный эффект выключен, Jerkgram не создаёт дополнительные profile views, observers или image/palette pipeline. Новые значения применяются при следующем открытии профиля.",
+        .profileEffectDisabledHint: "Когда главный эффект выключен, CustomGram не создаёт дополнительные profile views, observers или image/palette pipeline. Новые значения применяются при следующем открытии профиля.",
         .other: "Прочее",
         .interface: "Интерфейс",
         .messageSeconds: "Секунды в сообщениях",
         .hideMyPhone: "Скрывать мой номер",
         .showRamUnderClock: "Показывать RAM под часами",
-        .hidePhoneHint: "Номер скрывается только локально в интерфейсе Jerkgram. Экран изменения профиля и смены номера остаётся доступен.",
+        .hidePhoneHint: "Номер скрывается только локально в интерфейсе CustomGram. Экран изменения профиля и смены номера остаётся доступен.",
         .presenceHistoryEmpty: "История присутствия пока пуста",
         .knownUsersNoData: "Известные пользователи: нет данных",
         .recentEvents: "Последние события",
@@ -650,8 +650,8 @@ public struct JerkgramStrings {
 
         .importSettings: "Импорт настроек",
         .exportSettings: "Экспорт настроек",
-        .importArchive: "Импорт архива Jerkgram",
-        .exportArchive: "Экспорт архива Jerkgram",
+        .importArchive: "Импорт архива CustomGram",
+        .exportArchive: "Экспорт архива CustomGram",
 
         .sendStyleNormal: "Обычный",
         .sendStyleBold: "Жирный",
@@ -662,7 +662,7 @@ public struct JerkgramStrings {
         .sendStyleSpoiler: "Спойлер",
         .sendStyleExamplePrefix: "Пример: ",
         .sendStyleExampleBody: "так будет выглядеть ваш текст",
-        .community: "Сообщество Jerkgram",
+        .community: "Сообщество CustomGram",
         .communityHint: "Новости, сборки и обновления",
         .copyExtensionDiagnostics: "Копировать диагностику расширений",
         .communityLoading: "Загрузка канала…",
@@ -769,7 +769,7 @@ public extension JerkgramStrings {
             : "This changes only the local displayed balance. Your real Telegram balance is not modified."
     }
     var aboutBuild119Summary: String {
-        "Jerkgram\nOfficial Telegram 12.9.2\nBuild 119"
+        JerkgramReleaseIdentity.aboutText
     }
     func build119DataSummary(_ duration: String, _ mediaLimit: String, _ accountPeerId: Int64) -> String {
         if self.languageCode == "ru" {
@@ -850,9 +850,9 @@ public extension JerkgramStrings {
 
     var build124DiagnosticsSummary: String {
         if self.languageCode == "ru" {
-            return "Диагностика и исследовательские инструменты Jerkgram"
+            return "Диагностика и исследовательские инструменты CustomGram"
         } else {
-            return "Jerkgram diagnostics and research tools"
+            return "CustomGram diagnostics and research tools"
         }
     }
 
@@ -929,10 +929,10 @@ public extension JerkgramStrings {
     var botSignUpRequired: String { self.botIsRussian ? "Сервер запросил регистрацию вместо входа." : "The server requested registration instead of login." }
     func botRpcRejected(_ code: String) -> String { self.botIsRussian ? "Сервер отклонил вход: \(code)" : "The server rejected login: \(code)" }
     var botGenericLoginError: String { self.botIsRussian ? "Не удалось войти в аккаунт бота." : "Couldn't log in to the bot account." }
-    var botAlreadyAdded: String { self.botIsRussian ? "Этот бот уже добавлен в Jerkgram." : "This bot is already added to Jerkgram." }
+    var botAlreadyAdded: String { self.botIsRussian ? "Этот бот уже добавлен в CustomGram." : "This bot is already added to CustomGram." }
 
     var botLogoutTitle: String { self.botIsRussian ? "Выйти из аккаунта бота?" : "Log out of the bot account?" }
-    var botLogoutText: String { self.botIsRussian ? "Аккаунт будет удалён только из Jerkgram. Сам бот и его токен в BotFather не удаляются." : "The account will be removed only from Jerkgram. The bot itself and its BotFather token are not deleted." }
+    var botLogoutText: String { self.botIsRussian ? "Аккаунт будет удалён только из CustomGram. Сам бот и его токен в BotFather не удаляются." : "The account will be removed only from CustomGram. The bot itself and its BotFather token are not deleted." }
     var botLogoutAction: String { self.botIsRussian ? "Выйти" : "Log Out" }
 
     var botCapabilityTitle: String { self.botIsRussian ? "Возможности бот-аккаунта" : "Bot Account Capabilities" }
@@ -960,17 +960,9 @@ public extension JerkgramStrings {
 public extension JerkgramStrings {
     var version: String { self.languageCode == "ru" ? "ВЕРСИЯ" : "VERSION" }
     var privacy: String { self.languageCode == "ru" ? "КОНФИДЕНЦИАЛЬНОСТЬ" : "PRIVACY" }
-    var jerkgramVersion: String { self.languageCode == "ru" ? "Версия Jerkgram" : "Jerkgram Version" }
+    var jerkgramVersion: String { self.languageCode == "ru" ? "Версия CustomGram" : "CustomGram Version" }
     var build: String { self.languageCode == "ru" ? "Сборка" : "Build" }
     var telegramBase: String { self.languageCode == "ru" ? "База Telegram" : "Telegram Base" }
-    var anonymousAnalytics: String { self.languageCode == "ru" ? "Анонимная аналитика" : "Anonymous Analytics" }
-    var anonymousAnalyticsDescription: String {
-        if self.languageCode == "ru" {
-            return "Помогайте улучшать Jerkgram, отправляя анонимную статистику использования: версию Jerkgram, версию iOS и регион устройства. Аккаунты Telegram, сообщения, имена пользователей и номера телефонов никогда не собираются."
-        } else {
-            return "Help improve Jerkgram by sharing anonymous usage statistics such as Jerkgram version, iOS version and device region. Telegram accounts, messages, usernames and phone numbers are never collected."
-        }
-    }
 }
 
 public extension JerkgramStrings {
@@ -992,13 +984,13 @@ public extension JerkgramStrings {
 }
 
 public enum JerkgramReleaseIdentity {
-    public static let displayVersion = "1.2.0 Stable"
-    public static let technicalVersion = "1.2.0"
-    public static let build = "183"
+    public static let displayVersion = technicalVersion
+    public static let technicalVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Dev"
+    public static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
     public static let telegramBase = "13.2"
 
     public static var aboutText: String {
-        return "Jerkgram Version \(displayVersion)\nBuild \(build)\nTelegram Base \(telegramBase)"
+        return "CustomGram · Kelsonya\nVersion \(displayVersion)\nBuild \(build)\nTelegram Base \(telegramBase)"
     }
 }
 
@@ -1036,7 +1028,7 @@ public extension JerkgramStrings {
 public extension JerkgramStrings {
     var archiveFormat: String { self.languageCode == "ru" ? "Архив v2" : "Archive v2" }
     var archiveErrorInvalid: String { self.languageCode == "ru" ? "Архив повреждён, имеет неподдерживаемый формат или не прошёл проверку. Выберите другой файл." : "The archive is damaged, unsupported, or failed validation. Choose another file." }
-    var archiveErrorAccount: String { self.languageCode == "ru" ? "Аккаунт из архива не добавлен в Jerkgram. Войдите в него и повторите импорт." : "An account from the archive is not added to Jerkgram. Log in to that account and retry the import." }
+    var archiveErrorAccount: String { self.languageCode == "ru" ? "Аккаунт из архива не добавлен в CustomGram. Войдите в него и повторите импорт." : "An account from the archive is not added to CustomGram. Log in to that account and retry the import." }
     var archiveErrorConfirmation: String { self.languageCode == "ru" ? "Подтвердите импорт настроек и повторите попытку." : "Confirm settings import and try again." }
     var archiveErrorConflicts: String { self.languageCode == "ru" ? "В архиве найдены конфликты. Выберите способ объединения и повторите импорт." : "The archive contains conflicts. Choose how to merge them and retry the import." }
     var archiveErrorGeneric: String { self.languageCode == "ru" ? "Не удалось обработать архив. Проверьте файл, пароль и свободное место, затем повторите попытку." : "Couldn't process the archive. Check the file, password and free storage, then try again." }

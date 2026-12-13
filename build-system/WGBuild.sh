@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build Wraithgram for the simulator (debug_sim_arm64), with bazel's progress visible.
+# Build CustomGram for the simulator (debug_sim_arm64), with bazel's progress visible.
 #
 #   build-system/WGBuild.sh [extra Make.py args...]      e.g. --continueOnError
 #

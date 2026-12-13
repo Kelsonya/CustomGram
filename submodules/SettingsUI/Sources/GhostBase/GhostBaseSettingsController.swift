@@ -17,7 +17,6 @@ import BuildConfig
 private final class JerkgramDiagnosticSettingsController: ItemListController {
     var diagnosticRoute = "settingsSubpage"
     var refreshSettingsOnAppearance: (() -> Void)?
-    var aboutVisibilityChanged: ((Bool) -> Void)?
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         self.refreshSettingsOnAppearance?()
@@ -25,15 +24,12 @@ private final class JerkgramDiagnosticSettingsController: ItemListController {
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        self.aboutVisibilityChanged?(true)
         JerkgramPerformanceDiagnostics.shared.setVisibleRoute(self.diagnosticRoute, owner: self)
     }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        self.aboutVisibilityChanged?(false)
         JerkgramPerformanceDiagnostics.shared.clearVisibleRoute(owner: self)
     }
-    deinit { self.aboutVisibilityChanged?(false) }
 }
 
 private final class JerkgramRefreshIntervalProbe: NSObject {
@@ -880,7 +876,7 @@ private enum GhostBaseSettingsPage: Equatable {
     var title: String {
         switch self {
         case .root:
-            return "Jerkgram"
+            return "CustomGram"
         case .dataAndBackup:
             return "Data and Backup"
         case .localPremium:
@@ -943,7 +939,6 @@ private enum GhostBaseSettingsPage: Equatable {
 
 private final class GhostBaseSettingsArguments {
     let context: AccountContext
-    let openAboutChannel: (EnginePeer) -> Void
     let runResearchAction: (String) -> Void
     let updateBool: (String, Bool) -> Void
     let openPage: (GhostBaseSettingsPage) -> Void
@@ -952,7 +947,6 @@ private final class GhostBaseSettingsArguments {
 
     init(
         context: AccountContext,
-        openAboutChannel: @escaping (EnginePeer) -> Void,
         runResearchAction: @escaping (String) -> Void,
         updateBool: @escaping (String, Bool) -> Void,
         openPage: @escaping (GhostBaseSettingsPage) -> Void,
@@ -960,7 +954,6 @@ private final class GhostBaseSettingsArguments {
         openSendTextStyle: @escaping () -> Void
     ) {
         self.context = context
-        self.openAboutChannel = openAboutChannel
         self.runResearchAction = runResearchAction
         self.updateBool = updateBool
         self.openPage = openPage
@@ -1005,19 +998,8 @@ private func JerkgramSettingsStatusItem(
 
 
 
-private let jerkgramTelemetryEnabledKey = "jerkgram.telemetry.anonymous.enabled"
-private func jerkgramTelemetryEnabled() -> Bool {
-    let defaults = UserDefaults.standard
-    return defaults.object(forKey: jerkgramTelemetryEnabledKey) == nil ? true : defaults.bool(forKey: jerkgramTelemetryEnabledKey)
-}
-private func jerkgramSetTelemetryEnabled(_ enabled: Bool) {
-    UserDefaults.standard.set(enabled, forKey: jerkgramTelemetryEnabledKey)
-    NotificationCenter.default.post(name: Notification.Name("JerkgramTelemetryPreferenceChanged"), object: nil)
-}
-
 private enum GhostBaseSettingsEntry: ItemListNodeEntry {
     case aboutValue(Int32, Int32, String, String)
-    case telemetryToggle(Int32, Int32, String, Bool)
     case header(Int32, String)
     case toggle(Int32, Int32, String, String, Bool, enabled: Bool = true)
     case input(Int32, Int32, String, String, String)
@@ -1026,7 +1008,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
     case downloadBoost(Int32, Int32, String, enabled: Bool = true)
     case selector(Int32, Int32, String, String)
     case stylePreview(Int32, Int32, String)
-    case aboutChannel(Int32, Int32, String, EnginePeer?, String, Bool)
     case researchAction(Int32, Int32, String, String)
     case researchInfo(Int32, Int32, String)
     case info(Int32, String)
@@ -1036,8 +1017,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
         case let .header(section, _):
             return section
         case let .aboutValue(section, _, _, _):
-            return section
-        case let .telemetryToggle(section, _, _, _):
             return section
         case let .toggle(section, _, _, _, _, _):
             return section
@@ -1052,8 +1031,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
         case let .selector(section, _, _, _):
             return section
         case let .stylePreview(section, _, _):
-            return section
-        case let .aboutChannel(section, _, _, _, _, _):
             return section
         case let .researchAction(section, _, _, _):
             return section
@@ -1070,8 +1047,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
             return section * 1000
         case let .aboutValue(section, index, _, _):
             return section * 1000 + index
-        case let .telemetryToggle(section, index, _, _):
-            return section * 1000 + index
         case let .toggle(section, index, _, _, _, _):
             return section * 1000 + index
         case let .input(section, index, _, _, _):
@@ -1085,8 +1060,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
         case let .selector(section, index, _, _):
             return section * 1000 + index
         case let .stylePreview(section, index, _):
-            return section * 1000 + index
-        case let .aboutChannel(section, index, _, _, _, _):
             return section * 1000 + index
         case let .researchAction(section, index, _, _):
             return section * 1000 + index
@@ -1106,11 +1079,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
             return false
         case let .aboutValue(ls, li, lt, lv):
             if case let .aboutValue(rs, ri, rt, rv) = rhs {
-                return ls == rs && li == ri && lt == rt && lv == rv
-            }
-            return false
-        case let .telemetryToggle(ls, li, lt, lv):
-            if case let .telemetryToggle(rs, ri, rt, rv) = rhs {
                 return ls == rs && li == ri && lt == rt && lv == rv
             }
             return false
@@ -1146,12 +1114,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
         case let .stylePreview(ls, li, lv):
             if case let .stylePreview(rs, ri, rv) = rhs {
                 return ls == rs && li == ri && lv == rv
-            }
-            return false
-        case let .aboutChannel(ls, li, lt, lp, lv, ll):
-            if case let .aboutChannel(rs, ri, rt, rp, rv, rl) = rhs {
-                return ls == rs && li == ri && lt == rt
-                    && lp == rp && lv == rv && ll == rl
             }
             return false
         case let .researchAction(ls, li, lt, la):
@@ -1222,19 +1184,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
                 style: .blocks,
                 disclosureStyle: .none,
                 action: nil
-            )
-
-        case let .telemetryToggle(_, _, title, value):
-            return ItemListSwitchItem(
-                presentationData: presentationData,
-                systemStyle: .glass,
-                title: title,
-                value: value,
-                sectionId: self.section,
-                style: .blocks,
-                updated: { enabled in
-                    jerkgramSetTelemetryEnabled(enabled)
-                }
             )
 
         case let .toggle(_, _, key, title, value, enabled):
@@ -1329,50 +1278,6 @@ private enum GhostBaseSettingsEntry: ItemListNodeEntry {
                 disclosureStyle: .none,
                 action: nil
             )
-
-        case let .aboutChannel(_, _, title, peer, preview, _):
-            if let peer {
-                return ItemListPeerItem(
-                    presentationData: presentationData,
-                    systemStyle: .glass,
-                    dateTimeFormat: PresentationDateTimeFormat(),
-                    nameDisplayOrder: .firstLast,
-                    context: arguments.context,
-                    peer: peer,
-                    height: .peerList,
-                    aliasHandling: .standard,
-                    nameStyle: .plain,
-                    presence: nil,
-                    text: .text(preview, .secondary),
-                    label: .none,
-                    editing: ItemListPeerItemEditing(
-                        editable: false,
-                        editing: false,
-                        revealed: false
-                    ),
-                    switchValue: nil,
-                    enabled: true,
-                    selectable: true,
-                    sectionId: self.section,
-                    action: {
-                        arguments.openAboutChannel(peer)
-                    },
-                    setPeerIdWithRevealedOptions: { _, _ in },
-                    removePeer: { _ in }
-                )
-            } else {
-                return ItemListDisclosureItem(
-                    presentationData: presentationData,
-                    systemStyle: .glass,
-                    title: title,
-                    label: preview,
-                    labelStyle: .text,
-                    sectionId: self.section,
-                    style: .blocks,
-                    disclosureStyle: .none,
-                    action: nil
-                )
-            }
 
         case let .researchAction(_, _, title, actionId):
             return ItemListDisclosureItem(
@@ -1827,78 +1732,6 @@ private func ghostBaseProfileIntel2Report() -> String {
 }
 
 
-
-private enum JerkgramAboutChannelState: Equatable {
-    case loading
-    case available(peer: EnginePeer, preview: String)
-    case unavailable
-}
-
-// Keep the initial list state ready before appearance. Hidden controllers retain
-// their last preview while mapToSignal disposes channel history and polling.
-private func jerkgramVisibleFeed<T>(visible: Signal<Bool, NoError>, initial: T, source: @escaping () -> Signal<T, NoError>) -> Signal<T, NoError> {
-    return .single(initial)
-    |> then(visible |> distinctUntilChanged |> mapToSignal { visible -> Signal<T, NoError> in
-        return visible ? source() : .never()
-    })
-}
-
-private func jerkgramAboutChannelState(
-    context: AccountContext,
-    enabled: Bool,
-    username: String
-) -> Signal<JerkgramAboutChannelState, NoError> {
-    guard enabled else {
-        return .single(.unavailable)
-    }
-
-    return context.engine.peers.resolvePeerByName(name: username, referrer: nil)
-    |> mapToSignal { result -> Signal<JerkgramAboutChannelState, NoError> in
-        switch result {
-        case .progress:
-            return .single(.loading)
-        case let .result(peer):
-            guard let peer else {
-                return .single(.unavailable)
-            }
-
-            let history = context.account.postbox
-                .aroundMessageHistoryViewForLocation(
-                    .peer(peerId: peer.id, threadId: nil),
-                    anchor: .upperBound,
-                    ignoreMessagesInTimestampRange: nil,
-                    ignoreMessageIds: Set(),
-                    count: 10,
-                    clipHoles: false,
-                    fixedCombinedReadStates: nil,
-                    topTaggedMessageIdNamespaces: Set(),
-                    tag: nil,
-                    appendMessagesFromTheSameGroup: false,
-                    namespaces: .not(Namespaces.Message.allNonRegular),
-                    orderStatistics: []
-                )
-            let poll: Signal<Void, NoError> = .single(Void())
-            |> then(
-                context.account.viewTracker.polledChannel(peerId: peer.id)
-            )
-
-            return combineLatest(history, poll)
-            |> map { viewData, _ -> JerkgramAboutChannelState in
-                let (view, _, _) = viewData
-                let raw = view.entries.last?.message.text ?? ""
-                let compact = raw
-                    .split(whereSeparator: { $0.isWhitespace })
-                    .joined(separator: " ")
-                return .available(
-                    peer: peer,
-                    preview: String(compact.prefix(160))
-                )
-            }
-        }
-    }
-    |> distinctUntilChanged
-}
-
 private let jerkgramSettingsDidImportNotification = Notification.Name("JerkgramSettingsDidImport")
 
 func jerkgramNotifySettingsImported(accountPeerId: Int64) {
@@ -1940,9 +1773,7 @@ private func ghostBaseSettingsEntries(
     context: AccountContext,
     page: GhostBaseSettingsPage,
     isBotAccount: Bool,
-    strings: JerkgramStrings,
-    aboutChannelState: JerkgramAboutChannelState,
-    aboutCommunityState: JerkgramAboutChannelState
+    strings: JerkgramStrings
 ) -> [GhostBaseSettingsEntry] {
     // A direct route must honor the same capability as the root destination.
     if isBotAccount && page == .ghostMode { return [] }
@@ -2339,28 +2170,13 @@ private func ghostBaseSettingsEntries(
     }
 
     if page == .about {
-        func channelEntry(index: Int32, username: String, state: JerkgramAboutChannelState) -> GhostBaseSettingsEntry {
-            switch state {
-            case .loading:
-                return .aboutChannel(0, index, username, nil, strings.communityLoading, true)
-            case let .available(peer, preview):
-                let visiblePreview = preview.isEmpty ? strings.communityNoPosts : "@\(username) · \(preview)"
-                return .aboutChannel(0, index, username, peer, visiblePreview, false)
-            case .unavailable:
-                return .aboutChannel(0, index, username, nil, strings.communityUnavailable, false)
-            }
-        }
         return [
             .header(0, strings.about),
-            channelEntry(index: 1, username: "JerkgramApp", state: aboutChannelState),
-            channelEntry(index: 2, username: "JerkgramCommunity", state: aboutCommunityState),
+            .aboutValue(0, 1, "CustomGram", "Kelsonya"),
             .header(1, strings.version),
             .aboutValue(1, 1, strings.jerkgramVersion, JerkgramReleaseIdentity.displayVersion),
             .aboutValue(1, 2, strings.build, JerkgramReleaseIdentity.build),
             .aboutValue(1, 3, strings.telegramBase, JerkgramReleaseIdentity.telegramBase),
-            .header(2, strings.privacy),
-            .telemetryToggle(2, 1, strings.anonymousAnalytics, jerkgramTelemetryEnabled()),
-            .info(2, strings.anonymousAnalyticsDescription),
         ]
     }
 
@@ -3454,23 +3270,10 @@ private func ghostBaseSettingsPageController(
         ))
     }
 
-    let aboutVisibility = ValuePromise(false, ignoreRepeated: true)
-    func aboutFeed(_ username: String) -> Signal<JerkgramAboutChannelState, NoError> {
-        guard page == .about else { return .single(.unavailable) }
-        return jerkgramVisibleFeed(visible: aboutVisibility.get(), initial: .loading, source: {
-            jerkgramAboutChannelState(context: context, enabled: true, username: username)
-        })
-    }
-    let aboutChannelSignal = aboutFeed("JerkgramApp")
-    let aboutCommunitySignal = aboutFeed("JerkgramCommunity")
-    var openAboutChannelImpl: ((EnginePeer) -> Void)?
     var sharePerformanceImpl: (() -> Void)?
 
     let arguments = GhostBaseSettingsArguments(
         context: context,
-        openAboutChannel: { peer in
-            openAboutChannelImpl?(peer)
-        },
         runResearchAction: { action in
             switch action {
             case "performanceStart":
@@ -4049,13 +3852,11 @@ private func ghostBaseSettingsPageController(
     let signal = combineLatest(
         context.sharedContext.presentationData,
         jerkgramImportRefreshStateSignal,
-        aboutChannelSignal,
-        aboutCommunitySignal,
         performanceChanges,
         context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
     )
     |> deliverOnMainQueue
-    |> map { presentationData, state, aboutChannelState, aboutCommunityState, _, ownPeer
+    |> map { presentationData, state, _, ownPeer
         -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let persistentBotAccount = UserDefaults.standard.bool(forKey: "jerkgram.BotAccount.\(context.account.peerId.toInt64())")
         let isBotAccount: Bool
@@ -4079,9 +3880,7 @@ private func ghostBaseSettingsPageController(
                 context: context,
                 page: page,
                 isBotAccount: isBotAccount,
-                strings: presentationData.strings.jerkgram,
-                aboutChannelState: aboutChannelState,
-                aboutCommunityState: aboutCommunityState
+                strings: presentationData.strings.jerkgram
             ),
             style: .blocks,
             animateChanges: false
@@ -4095,9 +3894,6 @@ private func ghostBaseSettingsPageController(
         state: signal
     )
     controller.refreshSettingsOnAppearance = reloadSettings
-    if page == .about {
-        controller.aboutVisibilityChanged = { visible in aboutVisibility.set(visible) }
-    }
     controller.diagnosticRoute = page == .about ? "about" : "settingsSubpage"
     sharePerformanceImpl = { [weak controller] in
         guard let root = controller?.view.window?.rootViewController else { return }
@@ -4110,20 +3906,6 @@ private func ghostBaseSettingsPageController(
             popover.permittedArrowDirections = []
         }
         presenter.present(activity, animated: true)
-    }
-
-    openAboutChannelImpl = { [weak controller] peer in
-        guard let navigationController = controller?.navigationController
-            as? NavigationController else {
-            return
-        }
-        context.sharedContext.navigateToChatController(
-            NavigateToChatControllerParams(
-                navigationController: navigationController,
-                context: context,
-                chatLocation: .peer(peer)
-            )
-        )
     }
 
     openDownloadBoostImpl = { [weak controller] in

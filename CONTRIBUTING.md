@@ -1,7 +1,6 @@
 # Contributing
 
-CustomGram is a personal build of Jerkgram 1.2.0 with the Wraithgram feature port. Focused
-changes are welcome; broad rewrites are not.
+CustomGram is maintained by Kelsonya. Please keep changes focused.
 
 ## Bug reports
 

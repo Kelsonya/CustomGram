@@ -352,6 +352,7 @@ alternate_icon_folders = [
 ]
 
 composer_icon_folders = [
+    "CustomGram",
     "Telegram",
     "JerkgramGlassReveal",
     "JerkgramGlassSolid",
@@ -462,9 +463,10 @@ plist_fragment(
             <key>CFBundleTypeRole</key>
             <string>Viewer</string>
             <key>CFBundleURLName</key>
-            <string>{telegram_bundle_id}.wraithgram</string>
+            <string>{telegram_bundle_id}.customgram</string>
             <key>CFBundleURLSchemes</key>
             <array>
+                <string>customgram</string>
                 <string>wraithgram</string>
                 <string>wg</string>
             </array>
@@ -706,14 +708,14 @@ plist_fragment(
     """
 )
 
-# WRAITH: the app (and its extensions) are shown as «Wraithgram»
+# WRAITH: the app (and its extensions) are shown as «CustomGram»
 plist_fragment(
     name = "AppNameInfoPlist",
     extension = "plist",
     template =
     """
     <key>CFBundleDisplayName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     """
 )
 
@@ -1112,7 +1114,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Share</string>
     <key>CFBundleName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1217,7 +1219,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationContent</string>
     <key>CFBundleName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1325,7 +1327,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.Widget</string>
     <key>CFBundleName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1442,7 +1444,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.SiriIntents</string>
     <key>CFBundleName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1611,7 +1613,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.BroadcastUpload</string>
     <key>CFBundleName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1705,7 +1707,7 @@ plist_fragment(
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}.NotificationService</string>
     <key>CFBundleName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>XPC!</string>
     <key>NSExtension</key>
@@ -1758,7 +1760,7 @@ ios_extension(
     ],
 )
 
-# WRAITH: CFBundleDisplayName below is «Wraithgram»
+# WRAITH: CFBundleDisplayName below is «CustomGram»
 plist_fragment(
     name = "TelegramInfoPlist",
     extension = "plist",
@@ -1775,11 +1777,11 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
-    <string>Wraithgram</string> <!-- WRAITH: app name -->
+    <string>CustomGram</string> <!-- WRAITH: app name -->
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleSignature</key>
@@ -1841,13 +1843,13 @@ plist_fragment(
     <key>NSFaceIDUsageDescription</key>
     <string>You can use Face ID to unlock the app.</string>
     <key>NSLocationAlwaysUsageDescription</key>
-    <string>When you send your location to your friends, Wraithgram needs access to show them a map. You also need this to send locations from an Apple Watch.</string> <!-- WRAITH: app name -->
+    <string>When you send your location to your friends, CustomGram needs access to show them a map. You also need this to send locations from an Apple Watch.</string> <!-- WRAITH: app name -->
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>When you send your location to your friends, Wraithgram needs access to show them a map.</string> <!-- WRAITH: app name -->
+    <string>When you send your location to your friends, CustomGram needs access to show them a map.</string> <!-- WRAITH: app name -->
     <key>NSMicrophoneUsageDescription</key>
     <string>We need this so that you can record and share voice messages and videos with sound.</string>
     <key>NSMotionUsageDescription</key>
-    <string>When you send your location to your friends, Wraithgram needs access to show them a map.</string> <!-- WRAITH: app name -->
+    <string>When you send your location to your friends, CustomGram needs access to show them a map.</string> <!-- WRAITH: app name -->
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>We need this so that you can share photos and videos from your photo library.</string>
     <key>NSPhotoLibraryUsageDescription</key>
@@ -1958,7 +1960,7 @@ plist_fragment(
                 <string>public.data</string>
             </array>
             <key>UTTypeDescription</key>
-            <string>Wraithgram Mask</string>
+            <string>CustomGram Mask</string>
             <key>UTTypeIdentifier</key>
             <string>org.wraithgram.mask</string>
             <key>UTTypeTagSpecification</key>
@@ -1977,7 +1979,7 @@ plist_fragment(
                 <string>public.data</string>
             </array>
             <key>UTTypeDescription</key>
-            <string>Wraithgram Badge</string>
+            <string>CustomGram Badge</string>
             <key>UTTypeIdentifier</key>
             <string>org.wraithgram.badge</string>
             <key>UTTypeTagSpecification</key>
@@ -2029,7 +2031,7 @@ apple_prebuilt_watchos_application(
 
 ios_application(
     name = "Telegram",
-    bundle_name = "Wraithgram", # WRAITH: Wraithgram.app with the Wraithgram executable, as in the old client
+    bundle_name = "CustomGram",
     bundle_id = "{telegram_bundle_id}".format(
         telegram_bundle_id = telegram_bundle_id,
     ),
@@ -2048,12 +2050,8 @@ ios_application(
         ":UrlTypesInfoPlist",
         ":WGAppGroupInfoPlist", # WRAITH: app group override
     ],
-    # CUSTOMGRAM: merge — Jerkgram's 13.2 icon set and primary icon are kept;
-    # Wraithgram's primary icon stays an alternate icon (see alternate_icons below).
-    # WRAITH: Wraithgram's primary icon
-    # WRAITH: client branding — Telegram's own icons are not shipped (owner, 2026-10-27), only Wraithgram's
     app_icons = [ ":{}_icon".format(name) for name in composer_icon_folders ],
-    primary_app_icon = "JerkgramGlassReveal",
+    primary_app_icon = "CustomGram",
     alternate_icons = [
         # WRAITH: Wraithgram's app icon (Wraith); the identifier is the `.alticon` folder name
         "//Wraithgram/Features/Interface:WraithAppIcon",

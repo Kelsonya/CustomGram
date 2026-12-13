@@ -262,12 +262,12 @@ public enum WGStrings {
                 return WGLocalization.shared.format("antiDelete.history.importDone", [("added", added), ("skipped", skipped)])
             }
 
-            /// This is not a Wraithgram history file, or it is damaged.
+            /// This is not a CustomGram history file, or it is damaged.
             public static var importInvalid: Swift.String {
                 return WGLocalization.shared.string("antiDelete.history.importInvalid")
             }
 
-            /// The file was made by a newer Wraithgram (format {version}). Update the app.
+            /// The file was made by a newer CustomGram (format {version}). Update the app.
             public static func importNewer(version: Swift.String) -> Swift.String {
                 return WGLocalization.shared.format("antiDelete.history.importNewer", [("version", version)])
             }
@@ -965,7 +965,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("appearance.font.familiesHeader")
             }
 
-            /// The font of the whole app. Applies after Wraithgram restarts.
+            /// The font of the whole app. Applies after CustomGram restarts.
             public static var info: Swift.String {
                 return WGLocalization.shared.string("appearance.font.info")
             }
@@ -4313,7 +4313,7 @@ public enum WGStrings {
                     return WGLocalization.shared.string("cameraMasks.studio.error.notFound")
                 }
 
-                /// This is not a Wraithgram mask file
+                /// This is not a CustomGram mask file
                 public static var package: Swift.String {
                     return WGLocalization.shared.string("cameraMasks.studio.error.package")
                 }
@@ -4698,7 +4698,7 @@ public enum WGStrings {
         }
 
         public enum Output {
-            /// Data exported from Telegram with Wraithgram.
+            /// Data exported from Telegram with CustomGram.
             public static var about: Swift.String {
                 return WGLocalization.shared.string("chatExport.output.about")
             }
@@ -5383,18 +5383,18 @@ public enum WGStrings {
             return WGLocalization.shared.string("core.requiresRestart")
         }
 
-        /// The change applies after Wraithgram restarts.
+        /// The change applies after CustomGram restarts.
         public static var requiresRestartFooter: Swift.String {
             return WGLocalization.shared.string("core.requiresRestartFooter")
         }
 
         public enum Import {
-            /// This is not a Wraithgram settings file, or the file is damaged.
+            /// This is not a CustomGram settings file, or the file is damaged.
             public static var invalidFormat: Swift.String {
                 return WGLocalization.shared.string("core.import.invalidFormat")
             }
 
-            /// This file was made by a newer version of Wraithgram (format {version}). Update the app to import it.
+            /// This file was made by a newer version of CustomGram (format {version}). Update the app to import it.
             public static func unsupportedVersion(version: Swift.String) -> Swift.String {
                 return WGLocalization.shared.format("core.import.unsupportedVersion", [("version", version)])
             }
@@ -7037,7 +7037,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("interface.badge.backgroundSolid")
             }
 
-            /// Wraithgram
+            /// CustomGram
             public static var bundledName: Swift.String {
                 return WGLocalization.shared.string("interface.badge.bundledName")
             }
@@ -8341,7 +8341,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("interface.menu.wideTabBar")
             }
 
-            /// Wraithgram
+            /// Phantom
             public static var wraithIconName: Swift.String {
                 return WGLocalization.shared.string("interface.menu.wraithIconName")
             }
@@ -8572,13 +8572,13 @@ public enum WGStrings {
     }
 
     public enum Menu {
-        /// Wraithgram
+        /// CustomGram
         public static var title: Swift.String {
             return WGLocalization.shared.string("menu.title")
         }
 
         public enum About {
-            /// Wraithgram is based on Telegram for iOS and is distributed under the GNU GPL version 2.
+            /// CustomGram is based on Telegram for iOS and is distributed under the GNU GPL version 2.
             public static var licenseFooter: Swift.String {
                 return WGLocalization.shared.string("menu.about.licenseFooter")
             }
@@ -8603,7 +8603,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("menu.about.thirdPartyFooter")
             }
 
-            /// Libraries inside Wraithgram and their licenses
+            /// Libraries inside CustomGram and their licenses
             public static var thirdPartyInfo: Swift.String {
                 return WGLocalization.shared.string("menu.about.thirdPartyInfo")
             }
@@ -8655,7 +8655,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("menu.category.more")
             }
 
-            /// VPN, fake gifts and Wraithgram settings
+            /// VPN, fake gifts and CustomGram settings
             public static var moreInfo: Swift.String {
                 return WGLocalization.shared.string("menu.category.moreInfo")
             }
@@ -9013,7 +9013,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("menu.root.categories")
             }
 
-            /// Wraithgram {version}
+            /// CustomGram · Kelsonya · {version}
             public static func footer(version: Swift.String) -> Swift.String {
                 return WGLocalization.shared.format("menu.root.footer", [("version", version)])
             }
@@ -9135,7 +9135,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("menu.settings.exportFailed")
             }
 
-            /// Save all Wraithgram settings to a file
+            /// Save all CustomGram settings to a file
             public static var exportInfo: Swift.String {
                 return WGLocalization.shared.string("menu.settings.exportInfo")
             }
@@ -9195,12 +9195,12 @@ public enum WGStrings {
                 return WGLocalization.shared.plural("menu.settings.importUnmatchedAccounts", count: count, [])
             }
 
-            /// Wraithgram Language
+            /// CustomGram Language
             public static var language: Swift.String {
                 return WGLocalization.shared.string("menu.settings.language")
             }
 
-            /// By default, Wraithgram's texts follow Telegram's language.
+            /// By default, CustomGram's texts follow Telegram's language.
             public static var languageFooter: Swift.String {
                 return WGLocalization.shared.string("menu.settings.languageFooter")
             }
@@ -9230,7 +9230,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("menu.settings.resetText")
             }
 
-            /// Reset all Wraithgram settings?
+            /// Reset all CustomGram settings?
             public static var resetTitle: Swift.String {
                 return WGLocalization.shared.string("menu.settings.resetTitle")
             }
@@ -9454,7 +9454,7 @@ public enum WGStrings {
                     return WGLocalization.shared.string("menu.tab.more.vpnInfo")
                 }
 
-                /// Wraithgram Settings
+                /// CustomGram Settings
                 public static var wraithgramSettings: Swift.String {
                     return WGLocalization.shared.string("menu.tab.more.wraithgramSettings")
                 }
@@ -10129,7 +10129,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("security.accountSettings.copyPickerTitle")
             }
 
-            /// Ghost mode with its exceptions, delayed sending, protected chats, the secret folder and other chat lists are kept per account. Every other Wraithgram setting...
+            /// Ghost mode with its exceptions, delayed sending, protected chats, the secret folder and other chat lists are kept per account. Every other CustomGram setting...
             public static var footer: Swift.String {
                 return WGLocalization.shared.string("security.accountSettings.footer")
             }
@@ -10794,7 +10794,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("sessionBackup.removeFromApp.confirm")
             }
 
-            /// The session of {name} WILL BE REMOVED from Wraithgram. The session stays active on the server so that you can restore it later. A copy is saved to the Keycha...
+            /// The session of {name} WILL BE REMOVED from CustomGram. The session stays active on the server so that you can restore it later. A copy is saved to the Keycha...
             public static func text(name: Swift.String) -> Swift.String {
                 return WGLocalization.shared.format("sessionBackup.removeFromApp.text", [("name", name)])
             }

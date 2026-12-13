@@ -30,12 +30,9 @@ ported on top. This file records how the port was made, so the next merge is rep
 
 ## Known judgement calls
 
-- The app is presented as **Wraithgram**: `Telegram/BUILD` sets `bundle_name = "Wraithgram"`,
-  `CFBundleDisplayName` in the app and extension plists, and the `wraithgram://` / `wg://` URL
-  schemes. The primary icon is still Jerkgram's `JerkgramGlassReveal`; Wraithgram's icon is an
-  alternate icon. The visible name and the home-screen icon therefore do not match yet — the
-  branding pass is still open.
-  `InfoPlist.strings` branding changes from the donor were skipped on purpose.
+- The main bundle, extensions and primary icon use CustomGram. The settings footer credits Kelsonya.
+  Existing URL schemes remain available alongside `customgram://` for Shortcuts compatibility.
+- The inherited activity telemetry and upstream channel feeds are not part of CustomGram.
 - `ChatSearchNavigationContentNode`: Wraithgram's bookmarks row and Jerkgram's time-machine row
   are stacked; the exact spacing needs a visual check.
 - `TabBarComponent`: Jerkgram's iOS 27 `isSystemLayout` keeps its 62 pt bar thickness, so
@@ -45,8 +42,7 @@ ported on top. This file records how the port was made, so the next merge is rep
   limit still applies app-wide through `AccountUtils`.
 - `DeleteMessagesInteractively`: ids kept by Wraithgram's anti-delete hook are not reported in
   the "messages deleted" notification.
-- Build scripts keep Wraithgram naming (`wraithgram-configuration*.json`,
-  `Wraithgram-for-resign.ipa`); rename during the branding pass together with the config keys.
+- Keep legacy configuration filenames, storage keys and archive identifiers compatible.
 
 ## Build reproducibility
 
@@ -86,6 +82,5 @@ arm64 with Xcode 27.1 as the default (27.2 also installed) and the iOS 27.1 SDK,
 secrets or device signing. The ready device workflow is **Actions → "Build IPA for re-signing"**
 (`.github/workflows/build.yml`), with repository secrets `TELEGRAM_API_ID` and
 `TELEGRAM_API_HASH`; a device IPA is refused without your own credentials
-(`build-system/WGConfigCheck.py --device`). The artifact is `Wraithgram-for-resign.ipa` (rename
-when branded). Locally use `build-system/WGBuildResign.sh` the same way; simulator builds use
+(`build-system/WGConfigCheck.py --device`). The artifact is `CustomGram-for-resign.ipa`. Locally use `build-system/WGBuildResign.sh` the same way; simulator builds use
 `build-system/WGBuild.sh` and may keep the template public Telegram values.

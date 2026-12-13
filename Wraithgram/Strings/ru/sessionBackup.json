@@ -18,7 +18,7 @@
   "sessionBackup.menu.title": "Бэкап аккаунтов",
   "sessionBackup.notice": "Сессии хранятся в Keychain этого устройства и никогда его не покидают. Чтобы они сохранились при восстановлении устройства из копии, копия iOS должна быть зашифрована.",
   "sessionBackup.removeFromApp.confirm": "Удалить",
-  "sessionBackup.removeFromApp.text": "Сессия {name} БУДЕТ УДАЛЕНА из Wraithgram. Сессия останется активной, чтобы вы могли восстановить её позже. Перед этим копия сохранится в Keychain.",
+  "sessionBackup.removeFromApp.text": "Сессия {name} БУДЕТ УДАЛЕНА из CustomGram. Сессия останется активной, чтобы вы могли восстановить её позже. Перед этим копия сохранится в Keychain.",
   "sessionBackup.removeFromApp.title": "Удалить аккаунт из приложения?",
   "sessionBackup.result.backedUp": "Сохранено: {count}",
   "sessionBackup.result.failed": "Не удалось записать в Keychain",

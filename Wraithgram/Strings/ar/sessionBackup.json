@@ -18,7 +18,7 @@
   "sessionBackup.menu.title": "نسخ الحسابات احتياطيًا",
   "sessionBackup.notice": "تُخزَّن الجلسات في Keychain هذا الجهاز ولا تغادره أبدًا. للاحتفاظ بها عند استعادة الجهاز من نسخة احتياطية يجب أن تكون نسخة iOS مشفّرة.",
   "sessionBackup.removeFromApp.confirm": "إزالة",
-  "sessionBackup.removeFromApp.text": "ستتم إزالة جلسة {name} من Wraithgram. تبقى الجلسة نشطة على الخادم لتتمكن من استعادتها لاحقًا. تُحفظ نسخة في Keychain أولًا.",
+  "sessionBackup.removeFromApp.text": "ستتم إزالة جلسة {name} من CustomGram. تبقى الجلسة نشطة على الخادم لتتمكن من استعادتها لاحقًا. تُحفظ نسخة في Keychain أولًا.",
   "sessionBackup.removeFromApp.title": "إزالة الحساب من التطبيق؟",
   "sessionBackup.result.backedUp": "تم الحفظ: {count}",
   "sessionBackup.result.failed": "تعذّرت الكتابة في Keychain",

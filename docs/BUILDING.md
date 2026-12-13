@@ -1,48 +1,31 @@
-# Building Jerkgram from Source
+# CustomGram · Kelsonya
 
-This guide describes the public build contract for Jerkgram Stable source snapshots.
+Build the `customgram` branch on macOS. Match Xcode and Bazel to [`versions.json`](../versions.json). Windows can run the Python checks but cannot produce an iOS app.
 
-> [!NOTE]
-> This document describes the Jerkgram 1.2.0 Stable snapshot. The `customgram` branch is an
-> unreleased development branch (Jerkgram 1.2.0 plus the Wraithgram feature port); its build
-> entry points, its vendored submodules and its `api_id` requirement are in
-> [`customgram-merge.md`](customgram-merge.md).
+## GitHub Actions
 
-## Base
+- **Compile check (simulator)**: select a runner with the required Xcode. No device credentials are needed.
+- **Build IPA for re-signing**: set `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` as repository secrets, then supply your bundle ID, build number and runner. Download `CustomGram-for-resign.ipa` from the workflow artifacts and sign it before installing.
 
-```text
-TelegramMessenger/Telegram-iOS
-release-13.2
-24638bc69bd083981b178dd1e7f921eebbf7fc46
+## Local build
+
+From the repository root, copy `build-system/wraithgram-configuration.example.json` to `build-system/wraithgram-configuration.json` if the latter does not already exist. The filenames are retained for compatibility. Keep the local file private. For a device, use your own bundle ID and API credentials from [my.telegram.org](https://my.telegram.org).
+
+```sh
+# Simulator
+bash build-system/WGBuild.sh
+# Device package for re-signing
+bash build-system/WGBuildResign.sh 1
 ```
 
-## Stable source snapshot
+Output: `build-output/ipa/CustomGram-for-resign.ipa`. The distribution script `WGBuildRelease.sh` produces `CustomGram.ipa` with a configured signing environment.
 
-The public Stable snapshot contains the release source tree and the corresponding build material included with that source, including the relevant Bazel/build definitions and source dependencies.
+## Checks
 
-For Jerkgram 1.2.0, use the public source tag `v1.2.0` and verify the release metadata in `JERKGRAM_RELEASE.json` before building.
+```sh
+python3 build-system/WGPreflight.py
+python3 -m unittest discover -s build-system/Make/tests
+python3 Wraithgram/Strings/check.py --strict
+```
 
-## What you provide yourself
-
-You are expected to provide your own:
-
-- Telegram `api_id` / `api_hash`;
-- Apple signing identity;
-- provisioning setup;
-- bundle identifiers and Apple configuration appropriate to your build.
-
-The public repository does not provide personal certificates, provisioning profiles, private keys, user sessions or private secrets.
-
-For the `customgram` branch, device builds enforce the Telegram credentials and bundle ID: `build-system/WGConfigCheck.py --device` stops if the configuration still uses Telegram's own `api_id`/`api_hash` or bundle ID.
-
-## High-level flow
-
-1. Check out the exact Stable source tag.
-2. Verify `JERKGRAM_RELEASE.json` and `public-source-manifest.json`.
-3. Configure your own Telegram API credentials and application identity.
-4. Configure your own Apple signing environment.
-5. Build using the build system included in the tagged release source tree.
-
-## Build environment
-
-Jerkgram keeps the Telegram for iOS build system that is present in the corresponding release source. Local signing, provisioning and developer-specific configuration are intentionally not published as part of the Stable source record.
+See [integration notes](customgram-merge.md) for vendored dependencies and upstream revisions.

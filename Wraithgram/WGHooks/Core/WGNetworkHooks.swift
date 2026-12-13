@@ -89,10 +89,10 @@ private let wgProxyPolicyRevisionPromise = ValuePromise<Int>(0, ignoreRepeated: 
 
 /// The client's mark in `app_version`. The session list shows "<app_name> <app_version>", and the server
 /// takes app_name from the api_id's registration (Ghostgram's key: "Ghostgram"), so the list reads
-/// "Ghostgram (Wraithgram) 13.1.2", without upstream's build number ("13.1.2 (10) "). Applied in every
+/// "Ghostgram (CustomGram) 13.1.2", without upstream's build number ("13.1.2 (10) "). Applied in every
 /// process (app and extensions): each one's initConnection updates the same session, so an unmarked
 /// extension would undo the mark.
-private let wgClientMark = "(Wraithgram)"
+private let wgClientMark = "(CustomGram)"
 
 func wgMarkedAppVersion(_ appVersion: String) -> String {
     let trimmed = appVersion.trimmingCharacters(in: .whitespaces)

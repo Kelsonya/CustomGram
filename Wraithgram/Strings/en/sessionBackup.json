@@ -18,7 +18,7 @@
   "sessionBackup.menu.title": "Account backup",
   "sessionBackup.notice": "Sessions are stored in this device's Keychain and never leave it. To keep them when you restore a device from a backup, the OS backup must be encrypted.",
   "sessionBackup.removeFromApp.confirm": "Remove",
-  "sessionBackup.removeFromApp.text": "The session of {name} WILL BE REMOVED from Wraithgram. The session stays active on the server so that you can restore it later. A copy is saved to the Keychain first.",
+  "sessionBackup.removeFromApp.text": "The session of {name} WILL BE REMOVED from CustomGram. The session stays active on the server so that you can restore it later. A copy is saved to the Keychain first.",
   "sessionBackup.removeFromApp.title": "Remove account from the app?",
   "sessionBackup.result.backedUp": "Backed up: {count}",
   "sessionBackup.result.failed": "Could not write to the Keychain",

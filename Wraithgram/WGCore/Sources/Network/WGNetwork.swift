@@ -68,7 +68,7 @@ public final class WGNetwork {
     /// The default signature header of `WGNetworkRequest`. It is what the catalog servers send, so it keeps
     /// its name from before the rename to Wraithgram.
     public static let signatureHeader = "X-GG-Signature"
-    static let userAgent = "Wraithgram"
+    static let userAgent = "CustomGram"
     static let timeout: Double = 30.0
 
     private let lock = WGUnfairLock()

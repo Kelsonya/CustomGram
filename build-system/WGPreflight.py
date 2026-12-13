@@ -118,7 +118,7 @@ def main():
     # 5. CI must run the host tests after the build.
     workflow = read(".github/workflows/build.yml")
     check(
-        "Host unit tests (Wraithgram)" in workflow,
+        "Host unit tests (CustomGram)" in workflow,
         ".github/workflows/build.yml does not run the Wraithgram host tests",
     )
 

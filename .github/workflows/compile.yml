@@ -83,7 +83,7 @@ jobs:
           WG_BUILD_LOG: ${{ runner.temp }}/wg-build.log
         run: bash build-system/WGBuild.sh
 
-      - name: Host unit tests (Wraithgram)
+      - name: Host unit tests (CustomGram)
         run: |
           BAZEL="$(ls -1 build-input/bazel-* 2>/dev/null | head -1)"
           if [ -z "$BAZEL" ]; then

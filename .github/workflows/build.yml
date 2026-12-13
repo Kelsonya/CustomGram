@@ -92,7 +92,7 @@ jobs:
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: bash build-system/WGBuildResign.sh "$BUILD_NUMBER"
 
-      - name: Host unit tests (Wraithgram)
+      - name: Host unit tests (CustomGram)
         run: |
           BAZEL="$(ls -1 build-input/bazel-* 2>/dev/null | head -1)"
           if [ -z "$BAZEL" ]; then
@@ -116,7 +116,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CustomGram-for-resign-${{ inputs.build_number }}
-          path: build-output/ipa/Wraithgram-for-resign.ipa
+          path: build-output/ipa/CustomGram-for-resign.ipa
           retention-days: 3
           if-no-files-found: error
 

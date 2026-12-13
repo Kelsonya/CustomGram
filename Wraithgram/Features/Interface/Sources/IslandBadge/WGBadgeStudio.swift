@@ -27,7 +27,7 @@ final class WGBadgeStudioController: ViewController {
         self.context = context
         self.presentationData = context.sharedContext.currentPresentationData.with { $0 }
         self.isNew = document == nil
-        self.document = document ?? WGBadgeDocument.new(name: WGStrings.Interface.Badge.defaultName, text: "Wraithgram")
+        self.document = document ?? WGBadgeDocument.new(name: WGStrings.Interface.Badge.defaultName, text: "CustomGram")
         self.initialAssets = assets
         self.completion = completion
         super.init(navigationBarPresentationData: NavigationBarPresentationData(presentationData: self.presentationData))
@@ -59,7 +59,7 @@ final class WGBadgeStudioController: ViewController {
             guard let self else {
                 return
             }
-            wgPresentTextPrompt(from: self, title: WGStrings.Interface.Badge.textPrompt, text: current, placeholder: "Wraithgram", cancel: self.presentationData.strings.Common_Cancel, done: self.presentationData.strings.Common_Done, completion: { text in
+            wgPresentTextPrompt(from: self, title: WGStrings.Interface.Badge.textPrompt, text: current, placeholder: "CustomGram", cancel: self.presentationData.strings.Common_Cancel, done: self.presentationData.strings.Common_Done, completion: { text in
                 completion(String(text.prefix(40)))
             })
         }

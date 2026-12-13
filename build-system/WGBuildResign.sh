@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a Wraithgram IPA to re-sign on the device (ESign, LCSign, ...), extensions included.
+# Build a CustomGram IPA to re-sign on the device (ESign, LCSign, ...), extensions included.
 #
 #   build-system/WGBuildResign.sh [buildNumber] [extra Make.py args...]
 #
@@ -13,7 +13,7 @@
 #         WG_RESIGN_BUNDLE_ID overrides its bundle_id. The result is written to the gitignored
 #         wraithgram-configuration-resign.json, with the test profiles' team and the communication-
 #         notifications entitlement (sender avatars in notifications).
-# Output: build-output/ipa/Wraithgram-for-resign.ipa
+# Output: build-output/ipa/CustomGram-for-resign.ipa
 
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -43,7 +43,7 @@ python3 build-system/WGSimProfiles.py build-system/fake-codesigning "$CODESIGN" 
 WG_CONFIG="$CONFIG" WG_CODESIGN="$CODESIGN" bash build-system/WGBuildRelease.sh "$BUILD_NUMBER" "$@"
 status=$?
 if [ "$status" = "0" ]; then
-    mv -f build-output/ipa/Wraithgram.ipa build-output/ipa/Wraithgram-for-resign.ipa
-    echo "IPA for re-signing: build-output/ipa/Wraithgram-for-resign.ipa (bundle ID $BUNDLE_ID)"
+    mv -f build-output/ipa/CustomGram.ipa build-output/ipa/CustomGram-for-resign.ipa
+    echo "IPA for re-signing: build-output/ipa/CustomGram-for-resign.ipa (bundle ID $BUNDLE_ID)"
 fi
 exit "$status"

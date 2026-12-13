@@ -82,7 +82,7 @@ final class WGNetworkTests: XCTestCase {
         XCTAssertFalse(urlRequest.httpShouldHandleCookies)
         XCTAssertEqual(urlRequest.cachePolicy, .reloadIgnoringLocalCacheData)
         XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "If-None-Match"), "\"v1\"")
-        XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "User-Agent"), "Wraithgram")
+        XCTAssertEqual(urlRequest.value(forHTTPHeaderField: "User-Agent"), "CustomGram")
         XCTAssertEqual(urlRequest.allHTTPHeaderFields?.count, 3)
 
         let configuration = WGNetwork.makeConfiguration(proxy: nil)

@@ -486,7 +486,7 @@ private struct JerkgramWidgetDiagnosticView: View {
     var body: some View {
         VStack(spacing: 8.0) {
             Image(systemName: "exclamationmark.triangle")
-            Text("Jerkgram")
+            Text("CustomGram")
                 .font(.headline)
             Text(String(message.prefix(240)))
                 .font(.caption)

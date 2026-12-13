@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a distribution-signed Wraithgram IPA for TestFlight (release_arm64).
+# Build a distribution-signed CustomGram IPA for TestFlight (release_arm64).
 #
 #   build-system/WGBuildRelease.sh <buildNumber> [extra Make.py args...]
 #
@@ -7,7 +7,7 @@
 # Signing: build-system/wraithgram-codesigning/{certs,profiles} — App Store distribution
 #          certificate (.p12, empty password, as Make.py imports it) and profiles for
 #          org.wraithgram.app and its extensions. Gitignored; never commit it.
-# Output:  build-output/ipa/Wraithgram.ipa
+# Output:  build-output/ipa/CustomGram.ipa
 #
 # The build number must be higher than any build already uploaded for this version.
 #
@@ -98,8 +98,8 @@ python3 build-system/Make/Make.py --overrideXcodeVersion \
 status=${PIPESTATUS[0]}
 echo
 if [ "$status" = "0" ] && [ -f "$OUTPUT_DIR/Telegram.ipa" ]; then
-    mv -f "$OUTPUT_DIR/Telegram.ipa" "$OUTPUT_DIR/Wraithgram.ipa"
-    echo "BUILD OK: $OUTPUT_DIR/Wraithgram.ipa"
+    mv -f "$OUTPUT_DIR/Telegram.ipa" "$OUTPUT_DIR/CustomGram.ipa"
+    echo "BUILD OK: $OUTPUT_DIR/CustomGram.ipa"
 else
     echo "BUILD FAILED (exit $status) — errors:"
     grep -E "^ERROR:|error: " "$LOG" | head -20

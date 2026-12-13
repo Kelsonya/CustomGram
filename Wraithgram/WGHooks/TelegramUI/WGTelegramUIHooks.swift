@@ -40,9 +40,9 @@ func wgApplicationDidLaunch(appGroupPath: String) {
     WGSettingsUIEnvironment.shared.makeTelegramLanguageController = { context in
         return LocalizationListController(context: context)
     }
-    // `wraithgram://settings` / `wg://settings` open the Wraithgram menu (features may claim other links).
+    // `customgram://settings` / `wg://settings` open the Wraithgram menu (features may claim other links).
     WGLifecycleHooks.openURL.register({ url, context, navigationController in
-        guard let scheme = url.scheme?.lowercased(), scheme == "wraithgram" || scheme == "wg" else {
+        guard let scheme = url.scheme?.lowercased(), scheme == "customgram" || scheme == "wraithgram" || scheme == "wg" else {
             return false
         }
         if url.host?.lowercased() == "settings" {
