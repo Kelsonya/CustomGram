@@ -1,0 +1,32 @@
+{
+  "$schema": "./docs/CUSTOMGRAM_RELEASE.schema.json",
+  "schemaVersion": 1,
+  "project": "CustomGram",
+  "repository": "Kelsonya/CustomGram",
+  "status": "pre-release",
+  "customgramVersion": "13.2-cg.1",
+  "releaseTag": "v13.2-cg.1",
+  "buildNumber": null,
+  "upstream": {
+    "repository": "TelegramMessenger/Telegram-iOS",
+    "tag": "release-13.2",
+    "commit": "24638bc69bd083981b178dd1e7f921eebbf7fc46"
+  },
+  "lineage": {
+    "jerkgramSnapshotTag": "v1.2.0",
+    "jerkgramSnapshotCommit": "35662291",
+    "wraithgramRevision": "7ffb0fc4"
+  },
+  "ipa": {
+    "filename": "CustomGram-13.2-cg.1.ipa",
+    "sha256": null
+  },
+  "sourceSnapshot": {
+    "filename": null,
+    "sha256": null
+  },
+  "sourceManifest": {
+    "filename": "public-source-manifest.json",
+    "sha256": null
+  }
+}

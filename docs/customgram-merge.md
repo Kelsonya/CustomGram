@@ -69,10 +69,12 @@ tests after the IPA build.
 ## Release status
 
 `main` is the Jerkgram 1.2.0 source snapshot (`v1.2.0`): `JERKGRAM_RELEASE.json` and
-`public-source-manifest.json` describe that tag, not this branch. The `customgram` branch is an
-unreleased development branch on top of `v1.2.0`. Before distributing an IPA built from it,
-create a new tag and release record and regenerate the manifest — do not present the 1.2.0 hashes
-as this branch's provenance.
+`public-source-manifest.json` describe that tag, not this branch. The `customgram` branch records
+its own provenance in [`CUSTOMGRAM_RELEASE.json`](../CUSTOMGRAM_RELEASE.json) (schema:
+`docs/CUSTOMGRAM_RELEASE.schema.json`) and [`CHANGELOG.md`](../CHANGELOG.md), first released as
+`v13.2-cg.1`. The record stays `pre-release` until a device IPA is built from the tag: then fill in
+`buildNumber` and `ipa.sha256`, regenerate the manifest for the tag and set `sourceManifest.sha256` —
+do not present the 1.2.0 hashes as this branch's provenance.
 
 ## Building
 
