@@ -7632,11 +7632,6 @@ public enum WGStrings {
                 return WGLocalization.shared.string("interface.menu.formattingToolbar")
             }
 
-            /// B, I, U… buttons above the keyboard
-            public static var formattingToolbarInfo: Swift.String {
-                return WGLocalization.shared.string("interface.menu.formattingToolbarInfo")
-            }
-
             /// {count} hidden
             public static func hiddenCount(count: Swift.Int) -> Swift.String {
                 return WGLocalization.shared.plural("interface.menu.hiddenCount", count: count, [])

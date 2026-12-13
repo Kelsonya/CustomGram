@@ -181,7 +181,6 @@
   "interface.menu.foldersStyleFlat": "Пласка",
   "interface.menu.foldersHeader": "Папки",
   "interface.menu.formattingToolbar": "Панель форматування",
-  "interface.menu.formattingToolbarInfo": "Кнопки Ж, К, П… над клавіатурою",
   "interface.menu.wraithIconName": "Phantom",
   "interface.menu.hiddenCount#few": "приховано {count}",
   "interface.menu.hiddenCount#many": "приховано {count}",
