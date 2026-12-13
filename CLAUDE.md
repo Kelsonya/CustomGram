@@ -5,7 +5,28 @@ anywhere in the codebase: building, testing, driving the simulators, and the rul
 subsystem's own notes are in a `CLAUDE.md` beside its code, which Claude Code loads when files under that directory
 are read; "Subsystem guides" below lists them. **Put a new subsystem's notes there, not here.**
 
-## Build
+## CustomGram build (start here)
+
+The `## Build` section further below is the **upstream Telegram-iOS reference** (gitlab fastlanematch
+codesigning, `TELEGRAM_CODESIGNING_GIT_PASSWORD`). CustomGram does not build that way. This fork builds
+through the WG scripts:
+
+- Simulator: `bash build-system/WGBuild.sh` — config `build-system/wraithgram-configuration.json`
+  (template: `wraithgram-configuration.example.json`).
+- Device IPA for re-signing: `bash build-system/WGBuildResign.sh <buildNumber>`;
+  distribution-signed: `bash build-system/WGBuildRelease.sh <buildNumber>` (own signing dir only —
+  never Telegram's credentials or bundle ID; `WGConfigCheck.py` stops a device build without them).
+- Guard ladder before any commit: `python3 build-system/WGPreflight.py`,
+  `python3 build-system/Make/PostboxImportCheck.py .` (takes a base path, not a subcommand),
+  `python3 Wraithgram/Strings/check.py --strict`,
+  `python3 -m unittest discover -s build-system/Make/tests`. On a Windows host the symlink tests
+  fail with `WinError 1314`/`WinError 5` regardless of the code — CI (ubuntu) is authoritative.
+- CI: `.github/workflows/compile.yml` "Compile check (simulator)" (~30 min) is the only real compile
+  proof; `checks.yml` is the fast Python suite; `build.yml` produces the device IPA for re-signing.
+- Details: [`docs/BUILDING.md`](docs/BUILDING.md), [`docs/customgram-merge.md`](docs/customgram-merge.md),
+  [`docs/ios/upstream-sync.md`](docs/ios/upstream-sync.md).
+
+## Build (upstream Telegram-iOS reference)
 
 The app is built using Bazel via the `Make.py` wrapper. There is no selective per-module build — the only supported invocation builds the full `Telegram/Telegram` target.
 
