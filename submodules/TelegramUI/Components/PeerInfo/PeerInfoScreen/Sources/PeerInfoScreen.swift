@@ -239,7 +239,7 @@ final class PeerInfoScrollNode: ASScrollNode {
 }
 
 final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodeProtocol, ASScrollViewDelegate {
-    private func ensureJerkgramBackground(settings: GhostBaseProfileBlurSettings, attachToRoot: Bool) -> GhostBaseProfileBackgroundView {
+    private func ensureJerkgramBackground(settings: GhostBaseProfileBlurSettings) -> GhostBaseProfileBackgroundView {
         let background: GhostBaseProfileBackgroundView
         if let current = self.ghostBaseProfileBackgroundView {
             background = current
@@ -251,22 +251,20 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 self.containerLayoutUpdated(layout: layout, navigationHeight: navigationHeight, transition: .immediate)
             }
         }
-        if attachToRoot {
-            if background.superview !== self.view { self.view.insertSubview(background, at: 0) }
-            self.headerNode.avatarListNode.avatarContainerNode.performanceProbe = background.performanceProbe
-            self.headerNode.ghostBasePerformanceProbe = background.performanceProbe
-            background.setSceneActive(true)
-        }
+        if background.superview !== self.view { self.view.insertSubview(background, at: 0) }
+        self.headerNode.avatarListNode.avatarContainerNode.performanceProbe = background.performanceProbe
+        self.headerNode.ghostBasePerformanceProbe = background.performanceProbe
+        background.setSceneActive(true)
         return background
     }
 
     // Reconcile once per coherent revision, before the normal native layout.
     func reconcileJerkgramVisualState(revision: UInt64) {
         self.ghostBaseProfileSceneVisible = true
-        let settings = GhostBaseGlassStyle.allowsTransparentSurfaces ? GhostBaseProfileGlassRuntime.loadSettings() : nil
+        let settings = GhostBaseProfileGlassRuntime.loadSettings(isSettings: self.isSettings)
         let glassEnabled = settings != nil
         if let settings {
-            _ = self.ensureJerkgramBackground(settings: settings, attachToRoot: true)
+            _ = self.ensureJerkgramBackground(settings: settings)
         } else if let background = self.ghostBaseProfileBackgroundView {
             background.setSceneActive(false)
             background.removeFromSuperview()
@@ -283,7 +281,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         for sectionNode in self.editingSections.values {
             sectionNode.updateJerkgramVisualState(glassEnabled: glassEnabled)
         }
-        let fill = glassEnabled ? UIColor.clear : self.presentationData.theme.list.blocksBackgroundColor
+        let fill = glassEnabled ? UIColor.clear : self.canvasColor
         self.backgroundColor = fill
         self.scrollNode.backgroundColor = fill
         self.scrollNode.view.backgroundColor = fill
@@ -293,20 +291,8 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         self.ghostBaseProfileSceneVisible = active
         self.ghostBaseProfileBackgroundView?.setSceneActive(active)
     }
-    func makeSettingsBackdropView(existing: UIView? = nil) -> UIView? {
-        guard self.isSettings, GhostBaseGlassStyle.allowsTransparentSurfaces,
-            let settings = GhostBaseProfileGlassRuntime.loadSettings() else { return nil }
-        // The source scene is admitted for a visible descendant; hidden root
-        // sections/header/layout remain dirty until the root appears.
-        let background = self.ensureJerkgramBackground(settings: settings, attachToRoot: false)
-        if background.bounds.isEmpty {
-            background.frame = CGRect(origin: .zero, size: self.validLayout?.0.size ?? self.view.bounds.size)
-        }
-        // Refresh static source/theme state while hidden without activating video.
-        background.update(peer: self.data?.peer, cachedData: self.data?.cachedData,
-            presentationData: self.presentationData, isSettings: true,
-            avatarItem: self.headerNode.avatarListNode.item, allowInactiveSettingsExport: true)
-        return background.makeSettingsBackdropView(existing: existing)
+    private var canvasColor: UIColor {
+        return self.isSettings ? self.presentationData.theme.chatList.backgroundColor : self.presentationData.theme.list.blocksBackgroundColor
     }
     weak var controller: PeerInfoScreenImpl?
     
@@ -580,7 +566,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         self.sharedMediaFromForumTopic = sharedMediaFromForumTopic
         self.sharedMediaChatLocation = peerInfoSharedMediaChatLocation(peerId: peerId, chatLocation: chatLocation, chatLocationContextHolder: chatLocationContextHolder, sharedMediaFromForumTopic: sharedMediaFromForumTopic)
         self.ghostBaseProfileMetricsSettings = GhostBaseProfileMetricsSettings.load()
-        if GhostBaseGlassStyle.allowsTransparentSurfaces, let settings = GhostBaseProfileGlassRuntime.loadSettings() {
+        if let settings = GhostBaseProfileGlassRuntime.loadSettings(isSettings: isSettings) {
             self.ghostBaseProfileBackgroundView = GhostBaseProfileBackgroundView(
                 context: context,
                 settings: settings
@@ -1483,7 +1469,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             strongSelf.paneContainerNode.updateHiddenMedia()
         })
         
-        self.backgroundColor = self.presentationData.theme.list.blocksBackgroundColor
+        self.backgroundColor = self.canvasColor
         if self.ghostBaseProfileBackgroundView != nil {
             self.backgroundColor = .clear
             self.scrollNode.backgroundColor = .clear
@@ -5825,11 +5811,13 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
 
     func updatePresentationData(_ presentationData: PresentationData) {
         self.presentationData = presentationData
-        // Keep the source current for a visible descendant, but defer the
-        // hidden root's header/panes/sections until its appearance revision.
+        // Hidden screens will apply the current theme on their next appearance.
         guard self.ghostBaseProfileSceneVisible else { return }
         self.updateBackgroundColor()
-    
+        if self.isSettings {
+            self.scrollNode.backgroundColor = self.canvasColor
+            self.scrollNode.view.backgroundColor = self.canvasColor
+        }
         
         if let (layout, navigationHeight) = self.validLayout {
             self.containerLayoutUpdated(layout: layout, navigationHeight: navigationHeight, transition: .immediate)
@@ -5919,10 +5907,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             let edgeEffectHeight: CGFloat = layout.intrinsicInsets.bottom
             let edgeEffectFrame = CGRect(origin: CGPoint(x: 0.0, y: layout.size.height - edgeEffectHeight), size: CGSize(width: layout.size.width, height: edgeEffectHeight))
             transition.updateFrame(view: self.edgeEffectView, frame: edgeEffectFrame)
-            let edgeContent: UIColor =
-                self.ghostBaseProfileBackgroundView != nil
-                ? .clear
-                : self.presentationData.theme.list.blocksBackgroundColor
+            let edgeContent = self.canvasColor
 
             self.edgeEffectView.update(
                 content: edgeContent,
@@ -6331,8 +6316,8 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             return
         }
         let color: UIColor
-        if self.paneContainerNode.currentPaneKey == .gifts {
-            color = self.presentationData.theme.list.blocksBackgroundColor
+        if self.isSettings || self.paneContainerNode.currentPaneKey == .gifts {
+            color = self.canvasColor
         } else {
             color = self.presentationData.theme.list.blocksBackgroundColor.mixedWith(self.presentationData.theme.list.plainBackgroundColor, alpha: self.effectiveAreaExpansionFraction)
         }
@@ -7043,12 +7028,8 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         self._hasGlassStyle = true
         GhostBaseGlassStyle.publishThemeChange(identity: ObjectIdentifier(self.presentationData.theme))
         self.jerkgramTracksVisualSettings = true
-        self.jerkgramSettingsHasOwnBackdrop = isSettings
-        self.jerkgramSettingsScope = isSettings
-        self.jerkgramSettingsBackdropProvider = { [weak self] existing in
-            guard let self, self.isNodeLoaded else { return nil }
-            return self.controllerNode.makeSettingsBackdropView(existing: existing)
-        }
+        // Settings descendants render their own themed surfaces, not a profile backdrop.
+        self.jerkgramSettingsScope = false
 
         if isSettings || isMyProfile {
             let activeSessionsContextAndCountSignal = deferred { () -> Signal<(ActiveSessionsContext, Int, WebSessionsContext)?, NoError> in

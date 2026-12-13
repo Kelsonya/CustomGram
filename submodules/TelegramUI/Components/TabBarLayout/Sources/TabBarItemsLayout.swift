@@ -85,6 +85,17 @@ public let tabBarSystemBarThickness: CGFloat = 62.0
 /// A system-layout item's size across the bar and its minimum length along it (`minimumItemPrimaryDimension`).
 public let tabBarSystemItemThickness: CGFloat = 54.0
 
+/// The narrow root platter hugs its widest title. Adjacent equal hit frames also drive the lens and VoiceOver.
+public func tabBarFittedItemsLayout(titleWidths: [CGFloat], availableLength: CGFloat) -> TabBarItemsLayout {
+    let count = titleWidths.count
+    let idealWidth = max(tabBarSystemItemThickness, (titleWidths.max() ?? 0.0) + 16.0)
+    let width = min(idealWidth, max(0.0, availableLength - tabBarInnerInset * 2.0) / CGFloat(max(1, count)))
+    let frames = titleWidths.indices.map { index in
+        CGRect(x: tabBarInnerInset + CGFloat(index) * width, y: tabBarInnerInset, width: width, height: tabBarSystemItemThickness)
+    }
+    return TabBarItemsLayout(size: CGSize(width: tabBarInnerInset * 2.0 + CGFloat(count) * width, height: tabBarSystemBarThickness), itemFrames: frames)
+}
+
 /// The item frames and the bar's size of iOS 27's portrait tab bar (`_UITabBarVisualProvider_Floating` with its
 /// compact metrics, decompiled from UIKitCore and matched against UIKit's frames to 0.0001pt): one item per entry of
 /// `fittedItemWidths`, each an item's content width (its title's, at the unselected font).

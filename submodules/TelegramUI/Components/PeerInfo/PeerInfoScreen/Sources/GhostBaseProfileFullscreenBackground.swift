@@ -89,7 +89,8 @@ final class JerkgramProfilePerformanceProbe {
 }
 
 enum GhostBaseProfileGlassRuntime {
-    static func loadSettings() -> GhostBaseProfileBlurSettings? {
+    static func loadSettings(isSettings: Bool) -> GhostBaseProfileBlurSettings? {
+        guard !isSettings, GhostBaseGlassStyle.allowsTransparentSurfaces else { return nil }
         return GhostBaseProfileBlurSettings.loadEnabled()
     }
 

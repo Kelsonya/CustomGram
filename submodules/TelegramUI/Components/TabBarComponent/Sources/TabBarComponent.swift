@@ -569,6 +569,7 @@ public final class TabBarComponent: Component {
     }
     
     public final class View: UIView, UIGestureRecognizerDelegate {
+        private let platterBackdrop = UIView()
         private let backgroundContainer: GlassBackgroundContainerView
         private let liquidLensView: LiquidLensView
         private let contextGestureContainerView: ContextControllerSourceView
@@ -614,6 +615,8 @@ public final class TabBarComponent: Component {
             self.isAccessibilityElement = false
             self.accessibilityTraits = .tabBar
             
+            self.platterBackdrop.isUserInteractionEnabled = false
+            self.addSubview(self.platterBackdrop)
             self.addSubview(self.backgroundContainer)
             self.backgroundContainer.contentView.addSubview(self.contextGestureContainerView)
             
@@ -877,7 +880,10 @@ public final class TabBarComponent: Component {
             let innerInset: CGFloat = 4.0
             let isSystemLayout = component.axis == .horizontal && !component.isCompact && component.usesSystemLayout
             let isWideBar = component.axis == .horizontal && (isSystemLayout || component.wgStyle.isWide)
-            let availableSize = component.axis == .vertical ? CGSize(width: min(500.0, availableSize.width), height: availableSize.height) : CGSize(width: wgTabBarAvailableWidth(isWideBar ? availableSize.width : min(500.0, availableSize.width), style: component.wgStyle, itemCount: component.items.count, hasSearch: component.search != nil, isSearchActive: component.search?.isActive == true, searchButtonWidth: 48.0 + innerInset * 2.0), height: availableSize.height) // WRAITH: wide tab bar; a narrow one fits its tabs (WGTabBarStyle.fitsItems); the vertical bar is Telegram's
+            let widthLimit = isWideBar ? availableSize.width : min(500.0, availableSize.width)
+            // Fitted portrait tabs measure their actual titles below; do not shrink their budget twice.
+            let availableWidth = component.axis == .vertical || isSystemLayout ? widthLimit : wgTabBarAvailableWidth(widthLimit, style: component.wgStyle, itemCount: component.items.count, hasSearch: component.search != nil, isSearchActive: component.search?.isActive == true, searchButtonWidth: 48.0 + innerInset * 2.0)
+            let availableSize = CGSize(width: availableWidth, height: availableSize.height)
             let previousComponent = self.component
             // A new axis or mode is applied without animation, so the capsule does not morph through
             // intermediate shapes.
@@ -944,7 +950,9 @@ public final class TabBarComponent: Component {
                 availableLength -= barHeight + 8.0
             }
             let itemsLayout: TabBarItemsLayout
-            if isSystemLayout {
+            if isSystemLayout && component.wgStyle.fitsItems {
+                itemsLayout = tabBarFittedItemsLayout(titleWidths: titleWidths, availableLength: availableLength)
+            } else if isSystemLayout {
                 itemsLayout = tabBarSystemItemsLayout(fittedItemWidths: titleWidths, availableLength: availableLength, hasAccessory: search != nil)
             } else {
                 itemsLayout = wgTabBarItemsLayout(tabBarItemsLayout(axis: component.axis, isCompact: component.isCompact, unboundItemWidths: titleWidths.map { $0 + 10.0 * 2.0 }, availableLength: availableLength), style: component.wgStyle, axis: component.axis, isCompact: component.isCompact) // WRAITH: tab height of the organizer style
@@ -1085,6 +1093,10 @@ public final class TabBarComponent: Component {
                 tabsFrame.origin.x = -component.outerInsets.left - tabsFrame.width
             }
 
+            // The root platter and its lens sample the same themed surface on every tab.
+            self.platterBackdrop.backgroundColor = component.axis == .horizontal && component.wgStyle != .upstream ? component.theme.chatList.backgroundColor : nil
+            transition.setFrame(view: self.platterBackdrop, frame: tabsFrame)
+            transition.setCornerRadius(layer: self.platterBackdrop.layer, cornerRadius: tabsFrame.height * 0.5)
             transition.setFrame(view: self.contextGestureContainerView, frame: tabsFrame)
             transition.setFrame(view: self.liquidLensView, frame: CGRect(origin: CGPoint(), size: tabsSize))
             
