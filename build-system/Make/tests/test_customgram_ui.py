@@ -27,12 +27,21 @@ class CustomGramUI(unittest.TestCase):
         self.assertFalse('items[.ghostbase]!.append(' in peer)
         screen = source(ui + 'Screens/WGMenuScreen.swift')
         self.assertFalse('if category == .swiftgram {' in screen)
-        self.assertTrue('makeClassicSettingsController' in screen)
-        self.assertTrue('id: .swiftgramPro, section: .swiftgramTabs' in source(ui + 'Model/WGMenuSkeleton.swift'))
+        self.assertNotIn('classicSettings', screen)
+        self.assertIn('rowsById["ghostMode.group"]', screen)
+        self.assertIn('rowsById["customgram.browser"]', screen)
+        skeleton = source(ui + 'Model/WGMenuSkeleton.swift')
+        for tab, (section, _) in {'swiftgramChatList': ('appearance', 210), 'swiftgramTabs': ('appearance', 310), 'swiftgramChat': ('messages', 350), 'swiftgramMedia': ('media', 410), 'swiftgramStories': ('media', 500), 'swiftgramProfiles': ('appearance', 610), 'swiftgramNetwork': ('more', 150), 'swiftgramPro': ('more', 350)}.items():
+            self.assertEqual(skeleton.count(f'id: .{tab}, section: .{section}Tabs,'), 1)
+        self.assertNotIn('section: .swiftgramTabs,', skeleton)
+        browser = source('submodules/SettingsUI/Sources/Data and Storage/WebBrowserSettingsController.swift')
+        self.assertIn('["safari", "chrome"]', browser)
+        self.assertNotIn('WGExtrasPolicy.allowsMoreBrowsers', browser)
         for lang in ('en', 'ru', 'uk', 'ar'):
             labels = json.loads(source(f'Wraithgram/Strings/{lang}/menu.json'))
             self.assertNotIn('Swiftgram', ' '.join(labels.values()))
-            self.assertTrue(labels['menu.root.classicSettings'])
+            self.assertTrue(labels['menu.root.browser'])
+            self.assertNotIn('menu.root.classicSettings', labels)
 
     def test_chat_toolbar(self):
         key = 'interface.inputBar.formattingToolbar'

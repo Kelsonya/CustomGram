@@ -328,22 +328,19 @@ private func webBrowserSettingsControllerEntries(context: AccountContext, presen
     var entries: [WebBrowserSettingsControllerEntry] = []
     
     let options = availableOpenInOptions(context: context, item: .url(url: "https://telegram.org"))
-    let defaultExternalBrowser = localSettings.defaultWebBrowser ?? "default"
-    
+    let external = accountSettings.openExternalBrowser
+    let selected = localSettings.defaultWebBrowser ?? "safari"
+    let system = WGExtrasPolicy.systemBrowserIdentifier
     entries.append(.browserHeader(presentationData.theme, presentationData.strings.WebBrowser_OpenLinksIn_Title))
-    entries.append(.browser(presentationData.theme, presentationData.strings.WebBrowser_Telegram, nil, nil, !accountSettings.openExternalBrowser, 0))
-        
-    var index: Int32 = 1
-    for option in options {
-        entries.append(.browser(presentationData.theme, option.title, option.application, option.identifier, accountSettings.openExternalBrowser && option.identifier == defaultExternalBrowser, index))
-        index += 1
+    entries.append(.browser(presentationData.theme, WGStrings.Menu.Root.browserBuiltIn, nil, nil, !external, 0))
+    entries.append(.browser(presentationData.theme, WGStrings.Menu.Root.browserSystem, nil, system, external && selected == system, 1))
+    // Keep an existing preference intact if a handler is temporarily unavailable.
+    for (offset, id) in ["safari", "chrome"].enumerated() {
+        guard let option = options.first(where: { $0.identifier == id }) else { continue }
+        let title = id == "chrome" ? "Google Chrome" : "Safari"
+        entries.append(.browser(presentationData.theme, title, option.application, id, external && selected == id, Int32(offset + 2)))
     }
-    // WRAITH: «Больше браузеров» — Safari inside the app and the system's default browser (WGExtrasPolicy.allowsMoreBrowsers)
-    if WGExtrasPolicy.allowsMoreBrowsers {
-        entries.append(.browser(presentationData.theme, WGStrings.Extras.Browser.inAppSafari, .safari, WGExtrasPolicy.inAppSafariBrowserIdentifier, accountSettings.openExternalBrowser && localSettings.defaultWebBrowser == WGExtrasPolicy.inAppSafariBrowserIdentifier, 90))
-        entries.append(.browser(presentationData.theme, WGStrings.Extras.Browser.system, nil, WGExtrasPolicy.systemBrowserIdentifier, accountSettings.openExternalBrowser && localSettings.defaultWebBrowser == WGExtrasPolicy.systemBrowserIdentifier, 91))
-    }
-    
+
     entries.append(.browserInfo(presentationData.theme, presentationData.strings.WebBrowser_OpenLinksInfo))
     
     entries.append(.clearCookies(presentationData.theme, presentationData.strings.WebBrowser_ClearCookies))

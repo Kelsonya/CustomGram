@@ -1,8 +1,6 @@
 {
   "extras.autolock.seconds#one": "If away for {count} second",
   "extras.autolock.seconds#other": "If away for {count} seconds",
-  "extras.browser.inAppSafari": "In-App Safari",
-  "extras.browser.system": "System Browser",
   "extras.link.forward": "Forward",
   "extras.link.share": "Share",
   "extras.logout.reasons": "Telegram ended this session. This usually happens when the session was terminated from another device or the IP address changes often (for example, when a VPN is turned on and off).",
@@ -50,8 +48,6 @@
   "extras.menu.mentionChain": "Mention Chain",
   "extras.menu.mentionChainInfo": "Long press a suggestion: @name and a new @ right away for the next one",
   "extras.menu.messageToolsHeader": "Menu and Selection",
-  "extras.menu.moreBrowsers": "More Browsers",
-  "extras.menu.moreBrowsersInfo": "«In-App Safari» and «System Browser» in Telegram's browser settings",
   "extras.menu.noRecordTooltip": "No Recording Hint",
   "extras.menu.noRecordTooltipInfo": "A tap on the microphone or camera does not show «Hold to record»",
   "extras.menu.qrLoginAlways": "QR Login Always",

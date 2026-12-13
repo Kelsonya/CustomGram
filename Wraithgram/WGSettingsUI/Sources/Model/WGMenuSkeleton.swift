@@ -1,4 +1,6 @@
 import Foundation
+import TelegramCore
+import AccountContext
 import WGCore
 
 // The fixed part of the menu (PLAN §2, FOUNDATION_SPEC §5.1): six categories, every tab with its
@@ -181,14 +183,14 @@ private func wgSkeletonTabs() -> [WGSkeletonTab] {
         WGSkeletonTab(id: .securityPasscode, section: .securityTabs, order: 300, title: { WGStrings.Menu.Tab.Security.passcode }, info: { WGStrings.Menu.Tab.Security.passcodeInfo }, icon: .bundle("Chat/Context Menu/FaceId"), emoji: "🔢"),
         WGSkeletonTab(id: .securityAccounts, section: .securityTabs, order: 400, title: { WGStrings.Menu.Tab.Security.accounts }, info: { WGStrings.Menu.Tab.Security.accountsInfo }, icon: .bundle("Chat/Context Menu/AddUser"), emoji: "👤"),
 
-        WGSkeletonTab(id: .swiftgramChatList, section: .swiftgramTabs, order: 100, title: { WGStrings.Menu.Tab.Swiftgram.chatList }, info: { WGStrings.Menu.Tab.Swiftgram.chatListInfo }, icon: .bundle("Chat/Context Menu/Chats"), emoji: "📋"),
-        WGSkeletonTab(id: .swiftgramTabs, section: .swiftgramTabs, order: 200, title: { WGStrings.Menu.Tab.Swiftgram.tabs }, info: { WGStrings.Menu.Tab.Swiftgram.tabsInfo }, icon: .bundle("Chat/Context Menu/AlignBottom"), emoji: "🗂"),
-        WGSkeletonTab(id: .swiftgramChat, section: .swiftgramTabs, order: 300, title: { WGStrings.Menu.Tab.Swiftgram.chat }, info: { WGStrings.Menu.Tab.Swiftgram.chatInfo }, icon: .bundle("Chat/Context Menu/MessageBubble"), emoji: "💬"),
-        WGSkeletonTab(id: .swiftgramMedia, section: .swiftgramTabs, order: 400, title: { WGStrings.Menu.Tab.Swiftgram.media }, info: { WGStrings.Menu.Tab.Swiftgram.mediaInfo }, icon: .bundle("Chat/Context Menu/Image"), emoji: "🖼"),
-        WGSkeletonTab(id: .swiftgramStories, section: .swiftgramTabs, order: 500, title: { WGStrings.Menu.Tab.Swiftgram.stories }, info: { WGStrings.Menu.Tab.Swiftgram.storiesInfo }, icon: .bundle("Chat/Context Menu/Stories"), emoji: "⭕️"),
-        WGSkeletonTab(id: .swiftgramProfiles, section: .swiftgramTabs, order: 600, title: { WGStrings.Menu.Tab.Swiftgram.profiles }, info: { WGStrings.Menu.Tab.Swiftgram.profilesInfo }, icon: .bundle("Chat/Context Menu/User"), emoji: "🪪"),
-        WGSkeletonTab(id: .swiftgramNetwork, section: .swiftgramTabs, order: 700, title: { WGStrings.Menu.Tab.Swiftgram.network }, info: { WGStrings.Menu.Tab.Swiftgram.networkInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🌐"),
-        WGSkeletonTab(id: .swiftgramPro, section: .swiftgramTabs, order: 800, title: { WGStrings.Menu.Tab.Swiftgram.pro }, info: { WGStrings.Menu.Tab.Swiftgram.proInfo }, icon: .bundle("Chat/Context Menu/Stars"), emoji: "⭐️"),
+        WGSkeletonTab(id: .swiftgramChatList, section: .appearanceTabs, order: 210, title: { WGStrings.Menu.Tab.Swiftgram.chatList }, info: { WGStrings.Menu.Tab.Swiftgram.chatListInfo }, icon: .bundle("Chat/Context Menu/Chats"), emoji: "📋"),
+        WGSkeletonTab(id: .swiftgramTabs, section: .appearanceTabs, order: 310, title: { WGStrings.Menu.Tab.Swiftgram.tabs }, info: { WGStrings.Menu.Tab.Swiftgram.tabsInfo }, icon: .bundle("Chat/Context Menu/AlignBottom"), emoji: "🗂"),
+        WGSkeletonTab(id: .swiftgramChat, section: .messagesTabs, order: 350, title: { WGStrings.Menu.Tab.Swiftgram.chat }, info: { WGStrings.Menu.Tab.Swiftgram.chatInfo }, icon: .bundle("Chat/Context Menu/MessageBubble"), emoji: "💬"),
+        WGSkeletonTab(id: .swiftgramMedia, section: .mediaTabs, order: 410, title: { WGStrings.Menu.Tab.Swiftgram.media }, info: { WGStrings.Menu.Tab.Swiftgram.mediaInfo }, icon: .bundle("Chat/Context Menu/Image"), emoji: "🖼"),
+        WGSkeletonTab(id: .swiftgramStories, section: .mediaTabs, order: 500, title: { WGStrings.Menu.Tab.Swiftgram.stories }, info: { WGStrings.Menu.Tab.Swiftgram.storiesInfo }, icon: .bundle("Chat/Context Menu/Stories"), emoji: "⭕️"),
+        WGSkeletonTab(id: .swiftgramProfiles, section: .appearanceTabs, order: 610, title: { WGStrings.Menu.Tab.Swiftgram.profiles }, info: { WGStrings.Menu.Tab.Swiftgram.profilesInfo }, icon: .bundle("Chat/Context Menu/User"), emoji: "🪪"),
+        WGSkeletonTab(id: .swiftgramNetwork, section: .moreTabs, order: 150, title: { WGStrings.Menu.Tab.Swiftgram.network }, info: { WGStrings.Menu.Tab.Swiftgram.networkInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🌐"),
+        WGSkeletonTab(id: .swiftgramPro, section: .moreTabs, order: 350, title: { WGStrings.Menu.Tab.Swiftgram.pro }, info: { WGStrings.Menu.Tab.Swiftgram.proInfo }, icon: .bundle("Chat/Context Menu/Stars"), emoji: "⭐️"),
 
         WGSkeletonTab(id: .moreVpn, section: .moreTabs, order: 100, title: { WGStrings.Menu.Tab.More.vpn }, info: { WGStrings.Menu.Tab.More.vpnInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🛡"),
         WGSkeletonTab(id: .moreFakeGifts, section: .moreTabs, order: 300, title: { WGStrings.Menu.Tab.More.fakeGifts }, info: { WGStrings.Menu.Tab.More.fakeGiftsInfo }, icon: .bundle("Chat/Context Menu/Gift"), emoji: "🎁"),
@@ -242,4 +244,38 @@ func wgRegisterMenuSkeleton() {
 
     // Sections the Swiftgram tabs get from the features that moved their rows there.
     wgRegisterSwiftgramSections()
+    wgRegisterSettingsPages()
+}
+
+// Keep the original controllers and their storage, but index each destination under its topic.
+private func wgRegisterSettingsPages() {
+    func link(_ page: String, _ section: WGMenuSectionID, _ order: Int, _ symbol: String, _ title: @escaping () -> String) {
+        WGMenuRegistry.register(WGMenuRow(
+            id: "customgram." + page, section: section, order: order, title: title,
+            icon: .system(symbol), kind: .action({ menu in
+                if let controller = WGSettingsUIEnvironment.shared.makeSettingsPage?(menu.context, page) {
+                    menu.push(controller)
+                }
+            }), isVisible: { menu in
+                guard WGSettingsUIEnvironment.shared.makeSettingsPage != nil else { return false }
+                if page == "ghostMode" {
+                    guard case let .user(user)? = menu.accountPeer, user.botInfo == nil else { return false }
+                    return !UserDefaults.standard.bool(forKey: "jerkgram.BotAccount.\(menu.context.account.peerId.toInt64())")
+                }
+                return true
+            }, searchKeywords: {
+                page == "browser" ? [WGStrings.Menu.Root.browserLinks, WGStrings.Menu.Root.browserSystem, "Safari", "Google Chrome"] : []
+            }
+        ))
+    }
+    link("home", .moreTabs, 320, "person") { WGStrings.Menu.Root.home }
+    link("ghostMode", .privacyGhostMode, 950, "eye.slash") { WGStrings.Menu.Root.ghostMode }
+    link("messages", .messagesTabs, 650, "bubble.left") { WGStrings.Menu.Root.messages }
+    link("protectedContent", .main(of: .messagesRestrictions), 950, "doc") { WGStrings.Menu.Root.protectedContent }
+    link("mediaStories", .mediaTabs, 550, "photo") { WGStrings.Menu.Root.mediaStories }
+    link("appearance", .appearanceTabs, 650, "paintbrush") { WGStrings.Menu.Root.appearance }
+    link("debugResearch", .moreTabs, 600, "wrench") { WGStrings.Menu.Root.debugResearch }
+    link("dataAndBackup", .wraithgramSettingsData, 600, "externaldrive") { WGStrings.Menu.Root.dataAndBackup }
+    link("about", .aboutInfo, 200, "info.circle") { WGStrings.Menu.Root.about }
+    link("browser", .messagesTabs, 510, "globe") { WGStrings.Menu.Root.browser }
 }

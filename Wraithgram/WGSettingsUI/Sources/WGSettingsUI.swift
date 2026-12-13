@@ -61,7 +61,7 @@ public final class WGSettingsUIEnvironment {
     /// «Настройки Wraithgram › Язык»: Wraithgram's language follows Telegram's by default.
     public var makeTelegramLanguageController: ((AccountContext) -> ViewController)?
 
-    public var makeClassicSettingsController: ((AccountContext) -> ViewController)?
+    public var makeSettingsPage: ((AccountContext, String) -> ViewController?)?
 
     private init() {
     }

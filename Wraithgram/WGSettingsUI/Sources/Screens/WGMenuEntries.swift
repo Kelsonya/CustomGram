@@ -25,7 +25,6 @@ enum WGMenuEntryId: Hashable {
     case sectionHeader(String)
     case sectionFooter(String)
     case row(String)
-    case classicSettings
     case category(String)
     case result(Int)
 }

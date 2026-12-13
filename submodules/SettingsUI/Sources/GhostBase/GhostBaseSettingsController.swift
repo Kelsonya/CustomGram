@@ -2605,8 +2605,21 @@ Version: v1.1G-unified-recovery
     return entries
 }
 
-public func customGramClassicSettingsController(context: AccountContext) -> ViewController {
-    return ghostBaseSettingsPageController(context: context, page: .root)
+public func customGramSettingsPage(context: AccountContext, id: String) -> ViewController? {
+    let page: GhostBaseSettingsPage
+    switch id {
+    case "home": page = .home
+    case "ghostMode": page = .ghostMode
+    case "messages": page = .messages
+    case "protectedContent": page = .protectedContent
+    case "mediaStories": page = .mediaStories
+    case "appearance": page = .appearance
+    case "debugResearch": page = .debugResearch
+    case "dataAndBackup": page = .dataAndBackup
+    case "about": page = .about
+    default: return nil
+    }
+    return ghostBaseSettingsPageController(context: context, page: page)
 }
 
 public func ghostBaseSettingsController(

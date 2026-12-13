@@ -66,7 +66,6 @@ enum WGExtrasMenu {
         WGMenuRegistry.register(toggle("extras.linkPreviewOpensMedia", section: links, order: 100, setting: WGExtrasSettings.linkPreviewOpensMedia, title: { WGStrings.Extras.Menu.linkPreviewOpensMedia }, subtitle: { WGStrings.Extras.Menu.linkPreviewOpensMediaInfo }))
         WGMenuRegistry.register(toggle("extras.linkMenuShare", section: links, order: 200, setting: WGExtrasSettings.linkMenuShare, title: { WGStrings.Extras.Menu.linkMenuShare }, subtitle: { WGStrings.Extras.Menu.linkMenuShareInfo }))
         WGMenuRegistry.register(toggle("extras.bioLinks", section: links, order: 300, setting: WGExtrasSettings.bioLinks, title: { WGStrings.Extras.Menu.bioLinks }, subtitle: { WGStrings.Extras.Menu.bioLinksInfo }))
-        WGMenuRegistry.register(toggle("extras.moreBrowsers", section: links, order: 400, setting: WGExtrasSettings.moreBrowsers, title: { WGStrings.Extras.Menu.moreBrowsers }, subtitle: { WGStrings.Extras.Menu.moreBrowsersInfo }))
         WGMenuRegistry.register(toggle("extras.systemShareSheet", section: links, order: 500, setting: WGExtrasSettings.systemShareSheet, title: { WGStrings.Extras.Menu.systemShareSheet }, subtitle: { WGStrings.Extras.Menu.systemShareSheetInfo }))
         WGMenuRegistry.register(toggle("extras.hideRepostToStory", section: links, order: 600, setting: WGExtrasSettings.hideRepostToStory, title: { WGStrings.Extras.Menu.hideRepostToStory }, subtitle: { WGStrings.Extras.Menu.hideRepostToStoryInfo }))
 

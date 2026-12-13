@@ -165,10 +165,6 @@ private func wgMakeGeneratedMenuScreen(context: AccountContext, screen: WGMenuSc
             return
         }
         switch entryId {
-        case .classicSettings:
-            if let controller = WGSettingsUIEnvironment.shared.makeClassicSettingsController?(menuContext.context) {
-                menuContext.push(controller)
-            }
         case let .category(rawValue):
             if let category = WGMenuCategory(rawValue: rawValue) {
                 handle.open(screen: .category(category), focusRowId: nil)
@@ -467,23 +463,29 @@ private func wgBuildRootEntries(menuContext: WGMenuContext, state: WGMenuScreenS
         return
     }
 
+    if let row = WGMenuStorage.shared.rowsById["ghostMode.group"], wgMenuRowIsVisible(row, menuContext: menuContext) {
+        let payload = wgMenuRowPayload(row: row, menuContext: menuContext, state: state, token: 0)
+        result.entries.append(WGMenuEntry(id: .row(row.id), key: WGMenuSortKey(section: 2, rank: 1, order: -1, tie: ""), section: 2, payload: payload, menuContext: menuContext))
+    }
     if let row = WGMenuStorage.shared.rowsById["interface.inputBar.formattingToolbar"], wgMenuRowIsVisible(row, menuContext: menuContext) {
         let payload = wgMenuRowPayload(row: row, menuContext: menuContext, state: state, token: 0)
         result.entries.append(WGMenuEntry(id: .row(row.id), key: WGMenuSortKey(section: 2, rank: 1, order: 0, tie: ""), section: 2, payload: payload, menuContext: menuContext))
-    }
-    if WGSettingsUIEnvironment.shared.makeClassicSettingsController != nil {
-        result.entries.append(WGMenuEntry(id: .classicSettings, key: WGMenuSortKey(section: 2, rank: 1, order: 1, tie: ""), section: 2, payload: .navigation(title: WGStrings.Menu.Root.classicSettings, subtitle: nil, label: nil, icon: .system("slider.horizontal.3"), enabled: true, destructive: false), menuContext: menuContext))
     }
     var categoryEntries: [WGMenuEntry] = []
     for (index, category) in WGMenuCategory.allCases.enumerated() {
         if !wgMenuScreenHasContent(.category(category), menuContext: menuContext) {
             continue
         }
-        categoryEntries.append(WGMenuEntry(id: .category(category.rawValue), key: WGMenuSortKey(section: 3, rank: 1, order: index, tie: ""), section: 3, payload: .navigation(title: category.title, subtitle: category.subtitle, label: nil, icon: category.icon, enabled: true, destructive: false), menuContext: menuContext))
+        categoryEntries.append(WGMenuEntry(id: .category(category.rawValue), key: WGMenuSortKey(section: 3, rank: 1, order: index * 2, tie: ""), section: 3, payload: .navigation(title: category.title, subtitle: category.subtitle, label: nil, icon: category.icon, enabled: true, destructive: false), menuContext: menuContext))
+    }
+    if let row = WGMenuStorage.shared.rowsById["customgram.browser"], wgMenuRowIsVisible(row, menuContext: menuContext),
+       let index = WGMenuCategory.allCases.firstIndex(of: .messages) {
+        let payload = wgMenuRowPayload(row: row, menuContext: menuContext, state: state, token: 0)
+        categoryEntries.append(WGMenuEntry(id: .row(row.id), key: WGMenuSortKey(section: 3, rank: 1, order: index * 2 + 1, tie: ""), section: 3, payload: payload, menuContext: menuContext))
     }
     if !categoryEntries.isEmpty {
         result.entries.append(WGMenuEntry(id: .sectionHeader("root.categories"), key: WGMenuSortKey(section: 3, rank: 0, order: 0, tie: ""), section: 3, payload: .sectionHeader(WGStrings.Menu.Root.categories), menuContext: menuContext))
-        result.entries.append(contentsOf: categoryEntries)
+        result.entries.append(contentsOf: categoryEntries.sorted { $0.key < $1.key })
     }
 
     result.entries.append(WGMenuEntry(id: .sectionFooter("root.links"), key: WGMenuSortKey(section: 4, rank: 2, order: 0, tie: ""), section: 4, payload: .footer(WGStrings.Menu.Root.footer(version: wgAppVersionString())), menuContext: menuContext))

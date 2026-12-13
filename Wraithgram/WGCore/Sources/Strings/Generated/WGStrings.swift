@@ -5576,18 +5576,6 @@ public enum WGStrings {
             }
         }
 
-        public enum Browser {
-            /// In-App Safari
-            public static var inAppSafari: Swift.String {
-                return WGLocalization.shared.string("extras.browser.inAppSafari")
-            }
-
-            /// System Browser
-            public static var system: Swift.String {
-                return WGLocalization.shared.string("extras.browser.system")
-            }
-        }
-
         public enum Link {
             /// Forward
             public static var forward: Swift.String {
@@ -5826,16 +5814,6 @@ public enum WGStrings {
             /// Menu and Selection
             public static var messageToolsHeader: Swift.String {
                 return WGLocalization.shared.string("extras.menu.messageToolsHeader")
-            }
-
-            /// More Browsers
-            public static var moreBrowsers: Swift.String {
-                return WGLocalization.shared.string("extras.menu.moreBrowsers")
-            }
-
-            /// «In-App Safari» and «System Browser» in Telegram's browser settings
-            public static var moreBrowsersInfo: Swift.String {
-                return WGLocalization.shared.string("extras.menu.moreBrowsersInfo")
             }
 
             /// No Recording Hint
@@ -9008,19 +8986,79 @@ public enum WGStrings {
         }
 
         public enum Root {
+            /// Build details
+            public static var about: Swift.String {
+                return WGLocalization.shared.string("menu.root.about")
+            }
+
+            /// Profile background and effects
+            public static var appearance: Swift.String {
+                return WGLocalization.shared.string("menu.root.appearance")
+            }
+
+            /// Browser
+            public static var browser: Swift.String {
+                return WGLocalization.shared.string("menu.root.browser")
+            }
+
+            /// Built-in browser
+            public static var browserBuiltIn: Swift.String {
+                return WGLocalization.shared.string("menu.root.browserBuiltIn")
+            }
+
+            /// Links
+            public static var browserLinks: Swift.String {
+                return WGLocalization.shared.string("menu.root.browserLinks")
+            }
+
+            /// Default iOS browser
+            public static var browserSystem: Swift.String {
+                return WGLocalization.shared.string("menu.root.browserSystem")
+            }
+
             /// Categories
             public static var categories: Swift.String {
                 return WGLocalization.shared.string("menu.root.categories")
             }
 
-            /// Classic settings
-            public static var classicSettings: Swift.String {
-                return WGLocalization.shared.string("menu.root.classicSettings")
+            /// Data and backups
+            public static var dataAndBackup: Swift.String {
+                return WGLocalization.shared.string("menu.root.dataAndBackup")
+            }
+
+            /// Diagnostics
+            public static var debugResearch: Swift.String {
+                return WGLocalization.shared.string("menu.root.debugResearch")
             }
 
             /// CustomGram · Kelsonya · {version}
             public static func footer(version: Swift.String) -> Swift.String {
                 return WGLocalization.shared.format("menu.root.footer", [("version", version)])
+            }
+
+            /// Additional activity controls
+            public static var ghostMode: Swift.String {
+                return WGLocalization.shared.string("menu.root.ghostMode")
+            }
+
+            /// Profile and local features
+            public static var home: Swift.String {
+                return WGLocalization.shared.string("menu.root.home")
+            }
+
+            /// Saving media and stories
+            public static var mediaStories: Swift.String {
+                return WGLocalization.shared.string("menu.root.mediaStories")
+            }
+
+            /// Message history and actions
+            public static var messages: Swift.String {
+                return WGLocalization.shared.string("menu.root.messages")
+            }
+
+            /// Protected content
+            public static var protectedContent: Swift.String {
+                return WGLocalization.shared.string("menu.root.protectedContent")
             }
 
             /// Search settings
