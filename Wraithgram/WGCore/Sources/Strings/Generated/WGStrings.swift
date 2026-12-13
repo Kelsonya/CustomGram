@@ -8680,12 +8680,12 @@ public enum WGStrings {
                 return WGLocalization.shared.string("menu.category.securityInfo")
             }
 
-            /// Swiftgram
+            /// Interface
             public static var swiftgram: Swift.String {
                 return WGLocalization.shared.string("menu.category.swiftgram")
             }
 
-            /// Features from Swiftgram in one place
+            /// Chats, gestures, profiles and panels
             public static var swiftgramInfo: Swift.String {
                 return WGLocalization.shared.string("menu.category.swiftgramInfo")
             }
@@ -9011,6 +9011,11 @@ public enum WGStrings {
             /// Categories
             public static var categories: Swift.String {
                 return WGLocalization.shared.string("menu.root.categories")
+            }
+
+            /// Classic settings
+            public static var classicSettings: Swift.String {
+                return WGLocalization.shared.string("menu.root.classicSettings")
             }
 
             /// CustomGram · Kelsonya · {version}
@@ -9580,7 +9585,7 @@ public enum WGStrings {
                     return WGLocalization.shared.string("menu.tab.swiftgram.networkInfo")
                 }
 
-                /// Swiftgram Pro
+                /// Additional tools
                 public static var pro: Swift.String {
                     return WGLocalization.shared.string("menu.tab.swiftgram.pro")
                 }

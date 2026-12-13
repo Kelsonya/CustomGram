@@ -35,51 +35,9 @@ public enum WGSettingsUI {
             }
         ), order: 0)
 
-        // «Swiftgram» and «Swiftgram Pro» in the same card, under «Wraithgram» (owner, 2026-11-09): the
-        // Swiftgram category and its Pro tab open straight from Telegram's Settings, not from the menu.
-        WGSettingsTabHooks.rows.register(WGSettingsTabRow(
-            id: "wraithgram.swiftgram",
-            placement: .ownSectionAfterMyProfile,
-            order: 1,
-            icon: { _ in
-                return wgSwiftgramTileIcon()
-            },
-            title: {
-                return WGStrings.Menu.Category.swiftgram
-            },
-            action: { context, navigationController in
-                WGSettingsUI.wgOpenMenuScreenFromSettings(.category(.swiftgram), context: context, navigationController: navigationController)
-            }
-        ), order: 1)
-        WGSettingsTabHooks.rows.register(WGSettingsTabRow(
-            id: "wraithgram.swiftgramPro",
-            placement: .ownSectionAfterMyProfile,
-            order: 2,
-            icon: { _ in
-                return wgSwiftgramProTileIcon()
-            },
-            title: {
-                return WGStrings.Menu.Tab.Swiftgram.pro
-            },
-            action: { context, navigationController in
-                WGSettingsUI.wgOpenMenuScreenFromSettings(.tab(.swiftgramPro), context: context, navigationController: navigationController)
-            }
-        ), order: 2)
-
         wgRegisterMenuSkeleton()
         wgRegisterBuiltInRows()
         wgRegisterLicensesTab()
-    }
-
-    /// A menu screen opened from Telegram's Settings, through the access gates like a tap inside the menu.
-    private static func wgOpenMenuScreenFromSettings(_ screen: WGMenuScreenID, context: AccountContext, navigationController: NavigationController?) {
-        wgMenuWithAccess(.screen(screen), path: wgMenuScreenPathIds(screen), context: context, perform: { [weak navigationController] in
-            guard let navigationController, let controller = wgMakeMenuScreen(context: context, screen: screen, focusRowId: nil) else {
-                return nil
-            }
-            navigationController.pushViewController(controller)
-            return controller
-        })
     }
 
     /// Categories and tabs without rows are hidden, so nothing dead is ever reachable. The demo
@@ -102,6 +60,8 @@ public final class WGSettingsUIEnvironment {
     /// Telegram's own language screen (`SettingsUI.LocalizationListController`), linked from
     /// «Настройки Wraithgram › Язык»: Wraithgram's language follows Telegram's by default.
     public var makeTelegramLanguageController: ((AccountContext) -> ViewController)?
+
+    public var makeClassicSettingsController: ((AccountContext) -> ViewController)?
 
     private init() {
     }

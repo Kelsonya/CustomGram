@@ -37,6 +37,9 @@ func wgApplicationDidLaunch(appGroupPath: String) {
     WGCore.bootstrap(WGCoreEnvironment(appGroupPath: appGroupPath, process: .app))
     WGAppIconRepair.install()
     // Screens WGSettingsUI can not link itself (it sits below SettingsUI).
+    WGSettingsUIEnvironment.shared.makeClassicSettingsController = { context in
+        return customGramClassicSettingsController(context: context)
+    }
     WGSettingsUIEnvironment.shared.makeTelegramLanguageController = { context in
         return LocalizationListController(context: context)
     }

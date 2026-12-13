@@ -50,7 +50,7 @@ final class WGFormattingToolbar: UIView {
         Action(format: .italic, symbol: "italic"),
         Action(format: .underline, symbol: "underline"),
         Action(format: .strikethrough, symbol: "strikethrough"),
-        Action(format: .monospace, symbol: "chevron.left.forwardslash.chevron.right"),
+        Action(format: .monospace, symbol: "textformat"),
         Action(format: .spoiler, symbol: "eye.slash"),
         Action(format: .quote, symbol: "text.quote"),
         Action(format: .link, symbol: "link")
@@ -61,13 +61,20 @@ final class WGFormattingToolbar: UIView {
         return WGFormattingToolbar.actions.map { $0.symbol }
     }
 
-    static let height: CGFloat = 40.0
+    static let height: CGFloat = 44.0
     /// Gap between the text field and the toolbar, and under the toolbar (chat panel).
     private static let spacing: CGFloat = 6.0
 
     /// The same glass as the composer's text field.
     private let backgroundView: GlassBackgroundView
-    private let buttonsContainer: UIView
+    private enum ChatAction: String, CaseIterable {
+        case code = "curlybraces"
+        case date = "calendar"
+        case newLine = "return"
+        case clearFormatting = "clear"
+    }
+    private var chatButtons: [UIButton] = []
+    private let buttonsContainer: UIScrollView
     private var buttons: [UIButton] = []
     private var currentTheme: PresentationTheme?
     /// False in secret chats: quotes and spoilers are not offered there (Telegram's Format menu).
@@ -75,9 +82,11 @@ final class WGFormattingToolbar: UIView {
 
     override init(frame: CGRect) {
         self.backgroundView = GlassBackgroundView()
-        self.buttonsContainer = UIView()
+        self.buttonsContainer = UIScrollView()
         super.init(frame: frame)
         self.addSubview(self.backgroundView)
+        self.buttonsContainer.showsHorizontalScrollIndicator = false
+        self.buttonsContainer.contentInsetAdjustmentBehavior = .never
         self.addSubview(self.buttonsContainer)
         for (index, action) in WGFormattingToolbar.actions.enumerated() {
             let button = UIButton(type: .system)
@@ -86,6 +95,14 @@ final class WGFormattingToolbar: UIView {
             button.addTarget(self, action: #selector(self.buttonPressed(_:)), for: .touchUpInside)
             self.buttonsContainer.addSubview(button)
             self.buttons.append(button)
+        }
+        for (index, action) in ChatAction.allCases.enumerated() {
+            let button = UIButton(type: .system)
+            button.tag = index
+            button.setImage(UIImage(systemName: action.rawValue, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15.0, weight: .semibold)), for: .normal)
+            button.addTarget(self, action: #selector(self.chatButtonPressed(_:)), for: .touchUpInside)
+            self.buttonsContainer.addSubview(button)
+            self.chatButtons.append(button)
         }
     }
 
@@ -107,6 +124,32 @@ final class WGFormattingToolbar: UIView {
             WGFormattingToolbar.perform(format, attachmentPanel: panel)
         } else if let field = WGFormattingToolbar.focusedTextField(in: host, depth: 0) {
             WGFormattingToolbar.perform(format, textField: field)
+        }
+    }
+
+    @objc private func chatButtonPressed(_ sender: UIButton) {
+        guard let panel = self.superview?.asyncdisplaykit_node as? ChatTextInputPanelNode,
+              ChatAction.allCases.indices.contains(sender.tag), !sender.isHidden else { return }
+        let action = ChatAction.allCases[sender.tag]
+        switch action {
+        case .newLine:
+            panel.insertText(text: NSAttributedString(string: "\n"))
+        case .date:
+            panel.formatAttributesDate(panel)
+        case .code, .clearFormatting:
+            if let input = panel.richTextInputNode, input.usesNativeRichTextEngine {
+                if input.selectedRange.length == 0, let text = input.attributedText?.string, let word = WGFormattingSelection.lastWordRange(in: text as NSString, caret: input.selectedRange.location) {
+                    input.selectedRange = word
+                }
+                if action == .code {
+                    input.performFormatAction(.code)
+                } else {
+                    input.performFormatAction(.clearFormatting)
+                }
+            } else if action == .code {
+                WGFormattingToolbar.selectLastWordIfIdle(panel.interfaceInteraction)
+                panel.formatAttributesCodeBlock(panel)
+            }
         }
     }
 
@@ -251,10 +294,10 @@ final class WGFormattingToolbar: UIView {
         return nil
     }
 
-    private func apply(theme: PresentationTheme, width: CGFloat) {
+    private func apply(theme: PresentationTheme, width: CGFloat, chatPanel: ChatTextInputPanelNode? = nil) {
         if self.currentTheme !== theme {
             self.currentTheme = theme
-            for button in self.buttons {
+            for button in self.buttons + self.chatButtons {
                 button.tintColor = theme.chat.inputPanel.panelControlColor
             }
         }
@@ -267,8 +310,15 @@ final class WGFormattingToolbar: UIView {
         self.backgroundView.frame = CGRect(origin: CGPoint(), size: size)
         self.backgroundView.update(size: size, cornerRadius: size.height * 0.5, isDark: theme.overallDarkAppearance, tintColor: .init(kind: .panel), isInteractive: false, transition: .immediate)
         self.buttonsContainer.frame = CGRect(origin: CGPoint(), size: size)
-        let buttonWidth = floor((width - inset * 2.0) / CGFloat(self.buttons.count))
-        for (index, button) in self.buttons.enumerated() {
+        var visibleButtons = self.buttons
+        for (action, button) in zip(ChatAction.allCases, self.chatButtons) {
+            button.isHidden = chatPanel == nil || (action == .clearFormatting && chatPanel?.richTextInputNode?.usesNativeRichTextEngine != true) || (!self.allowsQuoteAndSpoiler && (action == .code || action == .date))
+            if !button.isHidden { visibleButtons.append(button) }
+        }
+        let count = CGFloat(visibleButtons.count)
+        let buttonWidth = max(44.0, (width - inset * 2.0) / count)
+        self.buttonsContainer.contentSize = CGSize(width: buttonWidth * count + inset * 2.0, height: size.height)
+        for (index, button) in visibleButtons.enumerated() {
             button.frame = CGRect(x: inset + CGFloat(index) * buttonWidth, y: 0.0, width: buttonWidth, height: WGFormattingToolbar.height)
         }
     }
@@ -298,13 +348,13 @@ final class WGFormattingToolbar: UIView {
         let frame = CGRect(x: request.contentFrame.minX + sideInset, y: request.contentFrame.maxY + WGFormattingToolbar.spacing, width: width, height: WGFormattingToolbar.height)
         if let existing {
             existing.allowsQuoteAndSpoiler = request.allowsQuoteAndSpoiler
-            existing.apply(theme: request.theme, width: width)
+            existing.apply(theme: request.theme, width: width, chatPanel: request.hostView.asyncdisplaykit_node as? ChatTextInputPanelNode)
             request.transition.updateFrame(view: existing, frame: frame)
         } else {
             // A new toolbar appears where it belongs and fades in; it never flies in from a stale frame.
             let toolbar = WGFormattingToolbar(frame: frame)
             toolbar.allowsQuoteAndSpoiler = request.allowsQuoteAndSpoiler
-            toolbar.apply(theme: request.theme, width: width)
+            toolbar.apply(theme: request.theme, width: width, chatPanel: request.hostView.asyncdisplaykit_node as? ChatTextInputPanelNode)
             request.hostView.addSubview(toolbar)
             objc_setAssociatedObject(request.hostView, &wgFormattingToolbarKey, toolbar, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
             if request.transition.isAnimated {

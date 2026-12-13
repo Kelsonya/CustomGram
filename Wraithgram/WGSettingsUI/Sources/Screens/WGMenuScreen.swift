@@ -165,6 +165,10 @@ private func wgMakeGeneratedMenuScreen(context: AccountContext, screen: WGMenuSc
             return
         }
         switch entryId {
+        case .classicSettings:
+            if let controller = WGSettingsUIEnvironment.shared.makeClassicSettingsController?(menuContext.context) {
+                menuContext.push(controller)
+            }
         case let .category(rawValue):
             if let category = WGMenuCategory(rawValue: rawValue) {
                 handle.open(screen: .category(category), focusRowId: nil)
@@ -463,12 +467,15 @@ private func wgBuildRootEntries(menuContext: WGMenuContext, state: WGMenuScreenS
         return
     }
 
+    if let row = WGMenuStorage.shared.rowsById["interface.inputBar.formattingToolbar"], wgMenuRowIsVisible(row, menuContext: menuContext) {
+        let payload = wgMenuRowPayload(row: row, menuContext: menuContext, state: state, token: 0)
+        result.entries.append(WGMenuEntry(id: .row(row.id), key: WGMenuSortKey(section: 2, rank: 1, order: 0, tie: ""), section: 2, payload: payload, menuContext: menuContext))
+    }
+    if WGSettingsUIEnvironment.shared.makeClassicSettingsController != nil {
+        result.entries.append(WGMenuEntry(id: .classicSettings, key: WGMenuSortKey(section: 2, rank: 1, order: 1, tie: ""), section: 2, payload: .navigation(title: WGStrings.Menu.Root.classicSettings, subtitle: nil, label: nil, icon: .system("slider.horizontal.3"), enabled: true, destructive: false), menuContext: menuContext))
+    }
     var categoryEntries: [WGMenuEntry] = []
     for (index, category) in WGMenuCategory.allCases.enumerated() {
-        // «Swiftgram» has its own row in Telegram's Settings, under «Wraithgram» (owner, 2026-11-09).
-        if category == .swiftgram {
-            continue
-        }
         if !wgMenuScreenHasContent(.category(category), menuContext: menuContext) {
             continue
         }

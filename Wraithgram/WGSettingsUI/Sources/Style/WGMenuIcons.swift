@@ -148,6 +148,13 @@ private let wgSettingsTileName = "WGSettingsUI/SettingsTile"
 
 private func wgRenderHeaderMark(color: UIColor) -> UIImage? {
     let side = wgSettingsHeaderMarkSide
+    if let image = UIImage(named: "CustomGramPreview", in: getAppBundle(), compatibleWith: nil) {
+        let rect = CGRect(x: 0, y: 0, width: side, height: side)
+        return UIGraphicsImageRenderer(size: rect.size).image { _ in
+            UIBezierPath(ovalIn: rect).addClip()
+            image.draw(in: rect)
+        }
+    }
     if let image = UIImage(bundleImageName: wgHeaderGhostName) {
         return generateTintedImage(image: image, color: color)
     }
@@ -163,6 +170,9 @@ private func wgRenderHeaderMark(color: UIColor) -> UIImage? {
 }
 
 private func wgRenderSettingsTile() -> UIImage? {
+    if let image = UIImage(named: "CustomGramPreview", in: getAppBundle(), compatibleWith: nil) {
+        return renderAttachAppIcon(iconImage: image)
+    }
     // The full picture through Telegram's own tile renderer for app icons in Settings (30 pt,
     // corner radius 8, the same gloss as its neighbours).
     if let image = UIImage(bundleImageName: wgSettingsTileName) {

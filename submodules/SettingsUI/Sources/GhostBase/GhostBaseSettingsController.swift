@@ -2605,6 +2605,10 @@ Version: v1.1G-unified-recovery
     return entries
 }
 
+public func customGramClassicSettingsController(context: AccountContext) -> ViewController {
+    return ghostBaseSettingsPageController(context: context, page: .root)
+}
+
 public func ghostBaseSettingsController(
     context: AccountContext
 ) -> ViewController {

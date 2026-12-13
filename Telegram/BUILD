@@ -2052,7 +2052,7 @@ ios_application(
     ],
     app_icons = [ ":{}_icon".format(name) for name in composer_icon_folders ],
     primary_app_icon = "CustomGram",
-    alternate_icons = [
+    alternate_icons = [":" + name for name in alternate_icon_folders] + [
         # WRAITH: Wraithgram's app icon (Wraith); the identifier is the `.alticon` folder name
         "//Wraithgram/Features/Interface:WraithAppIcon",
     ],

@@ -154,7 +154,7 @@ enum InterfaceSettings {
     static let inputBarGeometry = WGSetting<WGInputBarGeometry>("interface.inputBar.geometry", default: .zero)
     static let characterCounter = WGSetting<Bool>("interface.inputBar.characterCounter", default: false)
     /// SG-F11: the formatting toolbar above the keyboard, in every composer.
-    static let formattingToolbar = WGSetting<Bool>("interface.inputBar.formattingToolbar", default: false)
+    static let formattingToolbar = WGSetting<Bool>("interface.inputBar.formattingToolbar", default: true)
     static let autoFormatting = WGSetting<Bool>("interface.inputBar.autoFormatting", default: false)
     /// "bold", "italic", "monospace", "strikethrough", "underline", "spoiler", "quote", "code".
     static let autoFormattingStyle = WGSetting<String>("interface.inputBar.autoFormattingStyle", default: "bold")
