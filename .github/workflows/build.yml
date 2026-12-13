@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         # The snapshot vendors its submodules as plain files (no gitlinks), so there is
         # nothing for actions/checkout to initialise here.
 
@@ -113,7 +113,7 @@ jobs:
             --test_output=errors
 
       - name: Upload the IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: CustomGram-for-resign-${{ inputs.build_number }}
           path: build-output/ipa/CustomGram-for-resign.ipa
@@ -122,7 +122,7 @@ jobs:
 
       - name: Upload the build log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: build-log
           path: ${{ runner.temp }}/wg-build.log
