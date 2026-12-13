@@ -1,135 +1,74 @@
 <p align="center"><a href="README.md">English</a> · <a href="README_RU.md">Русский</a></p>
 
-<img src="assets/readme/hero.svg" alt="Jerkgram — Telegram, with more control." width="100%">
+# CustomGram
 
-<p align="center">
-  <a href="https://jerkgram.app/"><strong>Website</strong></a> ·
-  <a href="https://github.com/jerkgram/Jerkgram-iOS/releases"><strong>Releases</strong></a> ·
-  <a href="https://t.me/JerkgramApp"><strong>Stable channel</strong></a> ·
-  <a href="https://t.me/JerkgramCommunity"><strong>Community</strong></a> ·
-  <a href="docs/SOURCE_TRANSPARENCY.md"><strong>Source transparency</strong></a>
-</p>
+**CustomGram is a personal, sideloaded iOS build.** It is Jerkgram 1.2.0 (Telegram-iOS 13.2)
+with the Wraithgram feature system ported on top of it.
 
-<p align="center">
-  <img alt="iOS" src="https://img.shields.io/badge/iOS-client-111820?style=flat-square">
-  <img alt="Telegram iOS 13.2" src="https://img.shields.io/badge/Telegram%20iOS-13.2-111820?style=flat-square">
-  <img alt="GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-111820?style=flat-square">
-</p>
+It is not an official Telegram app, is not affiliated with Telegram, Jerkgram or Wraithgram,
+and is not distributed through any app store.
 
-# Jerkgram
+## What is inside
 
-**Jerkgram is an independent alternative Telegram client for iOS focused on recovery, message context, customization and additional control.**
+**Base — Jerkgram 1.2.0:**
 
-It keeps Telegram's native iOS experience as the foundation, then adds the missing layer: **what changed, what disappeared, and what still belongs to the conversation.**
+- locally observed message context: edited-message history, recovered replies and media,
+  a single "Time Machine" view of changes;
+- additional privacy controls for read, typing and presence behaviour;
+- the rest of Jerkgram's power-user additions.
 
-> [!NOTE]
-> Jerkgram 1.2.0 is the current Stable public-source release. The canonical source tag is `v1.2.0`; release artifact hashes are recorded in `JERKGRAM_RELEASE.json`.
+**Ported from Wraithgram:**
 
-> [!IMPORTANT]
-> The `customgram` branch is an unreleased development branch: Jerkgram 1.2.0 plus the Wraithgram feature port. The 1.2.0 provenance record (`JERKGRAM_RELEASE.json`, `public-source-manifest.json`) applies to tag `v1.2.0`, not to this branch.
+- Ghost Mode: control over read receipts, typing and online status;
+- anti-delete storage of incoming messages;
+- message tools: forwarding/copying behaviour, translation, next-message navigation;
+- interface: custom tab bar, labels, fonts, chat decorations, name-colour saturation;
+- camera masks and round-video camera support;
+- voice effects, equalizer and playback settings;
+- network and proxy tools, including VLESS;
+- profile export, local gifts, session backup, account registration-date estimate;
+- security: chat lock, secret folder, passcode extras, screenshot/capture protection;
+- the Wraithgram settings menu and localizations (en, ru, uk, ar).
 
-## Context survives
+The exact set depends on the build. This branch is a development branch, not a release.
 
-Jerkgram is designed around a simple idea: deleting or editing something on the server does not always need to erase all locally observed context.
+## Building
 
-- **Deleted message recovery** — preserve supported message context that Jerkgram already received.
-- **Edit history** — inspect earlier locally observed states of edited messages.
-- **Recovered replies** — preserve useful quote context around recovered messages.
-- **Recovered media** — retain supported downloaded media and its surrounding context.
-- **Time Machine** — inspect message changes and recovered history from one place.
-- **Privacy controls** — additional control over read, typing and presence behavior.
-- **Extended tools** — transcription, profile, media and power-user additions that build on Telegram's native architecture.
+- **GitHub Actions:** run **Actions → "Build IPA for re-signing"** with your bundle ID,
+  build number and a runner that has the Xcode version from `versions.json`. Set the repository
+  secrets `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`. The artifact is an IPA for re-signing.
+- **Locally:** macOS with the Xcode from `versions.json`; use `build-system/WGBuildResign.sh`
+  with your own `api_id`/`api_hash`, bundle ID and signing identity.
 
-Feature availability is release-specific. The source tag and release notes for a Stable version are the authoritative description of that release.
+The repository contains no signing certificates, provisioning profiles, keys, sessions or
+`api_hash`. Builders provide their own. See [`docs/BUILDING.md`](docs/BUILDING.md) and
+[`docs/customgram-merge.md`](docs/customgram-merge.md).
 
-## Built on Official Telegram for iOS
-
-```text
-Upstream repository   TelegramMessenger/Telegram-iOS
-Upstream tag          release-13.2
-Upstream commit       24638bc69bd083981b178dd1e7f921eebbf7fc46
-```
-
-Jerkgram is independent and is **not an official Telegram application**. It is intended to use its own Telegram API credentials and its own application/signing identity.
-
-See [`UPSTREAM.md`](UPSTREAM.md) for the upstream relationship and comparison policy.
-
-## See Jerkgram in action
-
-The [Jerkgram website](https://jerkgram.app/) contains the current product story and real interface captures, including recovery before/after examples. Repository visuals stay intentionally release-safe rather than fabricating screenshots that may drift from the eventual Stable UI.
-
-## Source transparency
-
-<img src="assets/readme/provenance.svg" alt="Jerkgram release provenance: Official Telegram to exact Jerkgram source to Stable IPA and public source snapshot." width="100%">
-
-For every Stable release, Jerkgram aims to make one thing unambiguous:
-
-> **Which exact public source snapshot corresponds to this exact released IPA?**
-
-A Stable release record binds together:
+## Upstream and provenance
 
 ```text
-Jerkgram version
-Public source tag
-Telegram upstream tag + commit
-Stable IPA SHA-256
-Source snapshot SHA-256
-Source manifest
+Base        Jerkgram 1.2.0 source snapshot
+Telegram    TelegramMessenger/Telegram-iOS, tag release-13.2
+            commit 24638bc69bd083981b178dd1e7f921eebbf7fc46
+Features    Wraithgram (github.com/Wraithgram/ios), commit 7ffb0fc4
+Merge       docs/customgram-merge.md
 ```
 
-The public repository contains the **real final production source** corresponding to Stable releases. It is not a manually rewritten showcase copy of the app.
-
-<img src="assets/readme/integrity.svg" alt="Source integrity principles: exact, verified and release-bound." width="100%">
-
-Read the full contract in [`docs/SOURCE_TRANSPARENCY.md`](docs/SOURCE_TRANSPARENCY.md).
-
-## Releases
-
-Stable releases are distributed through both **[GitHub Releases](https://github.com/jerkgram/Jerkgram-iOS/releases)** and **[@JerkgramApp](https://t.me/JerkgramApp)**.
-
-Each GitHub Stable release is the canonical release page for that version and is intended to contain the downloadable IPA, release notes, release provenance and links to the corresponding public source.
-
-The Jerkgram website may link its **Download IPA** action directly to the IPA asset attached to the matching GitHub Release, while **View on GitHub** opens the full release page.
-
-**AltStore Classic** and **SideStore** use the official Jerkgram AltStore source at [`https://jerkgram.app/altstore-source.json`](https://jerkgram.app/altstore-source.json). The source contains metadata only: both channels install and update from the same canonical GitHub Release IPA, and SideStore does not use a separate Jerkgram JSON feed.
-
-Beta testing, bug reports and feedback live in [@JerkgramCommunity](https://t.me/JerkgramCommunity).
-
-See [`docs/RELEASES.md`](docs/RELEASES.md) for the release/source relationship and artifact naming.
-
-## Building from source
-
-Stable source snapshots use the release tree recorded in `JERKGRAM_RELEASE.json`; public build requirements are documented for the tagged source.
-
-Public source must not contain personal signing certificates, provisioning profiles, private keys, user sessions, tokens or private signing identities. Builders provide their own:
-
-- Telegram `api_id` / `api_hash`;
-- Apple signing identity;
-- provisioning and bundle configuration.
-
-See [`docs/BUILDING.md`](docs/BUILDING.md).
-
-## Repository policy
-
-The public repository is release-oriented. The source snapshot follows the actual materialized production tree rather than a separately beautified fork.
-
-This means legacy filenames that are genuinely part of the production source are not silently renamed during export, while internal development-only material that is not part of the corresponding release source is kept separate.
-
-## Contributing & support
-
-- Bugs and reproducible runtime issues: [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Security-sensitive issues: [`SECURITY.md`](SECURITY.md)
-- General project support: [`SUPPORT.md`](SUPPORT.md)
-- Community: [@JerkgramCommunity](https://t.me/JerkgramCommunity)
+`JERKGRAM_RELEASE.json` and `public-source-manifest.json` describe the upstream Jerkgram
+`v1.2.0` snapshot, not this branch. See [`UPSTREAM.md`](UPSTREAM.md).
 
 ## License
 
-Jerkgram is based on Telegram for iOS and is distributed under the **GNU General Public License, version 2 or later**, subject to the licenses of included third-party components.
+CustomGram is distributed under the **GNU General Public License, version 2 or later**, like
+the projects it is built from. The [`LICENSE`](LICENSE) file and all copyright notices in the
+source tree are kept as they are; the project is not relicensed.
 
-See [`LICENSE`](LICENSE), [`UPSTREAM.md`](UPSTREAM.md), and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Third-party components keep their own licenses and notices, which remain alongside the
+components and are indexed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Jerkgram is an independent project and is not affiliated with, endorsed by, or produced by Telegram. Telegram is a trademark of its respective owner.
+CustomGram is an independent project. It is not affiliated with, endorsed by, or produced by
+Telegram Messenger LLP, the Jerkgram project or the Wraithgram project. "Telegram" is a
+trademark of its owner and is used here only to describe interoperability with the Telegram API.
 
----
-
-<p align="center"><strong>Jerkgram</strong><br><sub>Telegram, with more control.</sub></p>
+You are responsible for complying with the Telegram API Terms of Service and with the law of
+your country when you build or use this app.

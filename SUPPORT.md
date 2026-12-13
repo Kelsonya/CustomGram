@@ -1,15 +1,12 @@
-# Support Jerkgram
+# Support
 
-## Community
+CustomGram is a personal build, not a commercial product with a support team.
 
-For beta feedback, installation discussion, bug reports and general project conversation:
+- **Bugs and build problems:** open an issue in this repository.
+- **Security-sensitive reports:** follow [`SECURITY.md`](SECURITY.md) and do not post secrets,
+  sessions or `api_hash` values.
+- **Upstream code:** the base ([Jerkgram](https://github.com/jerkgram/Jerkgram-iOS)) and the
+  ported feature system ([Wraithgram](https://github.com/Wraithgram/ios)) have their own
+  projects; issues in their code are best reported there.
 
-**[@JerkgramCommunity](https://t.me/JerkgramCommunity)**
-
-Stable announcements are published through **[@JerkgramApp](https://t.me/JerkgramApp)**.
-
-## Hardware sponsorship
-
-Hardware sponsorship is welcome when it directly improves Jerkgram development, build iteration, debugging or on-device testing.
-
-The project does not require sponsorship in order to keep its public source available. Any future sponsorship information should remain clearly separate from release/source integrity.
+This repository does not accept donations or sponsorships.

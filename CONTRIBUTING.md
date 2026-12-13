@@ -1,38 +1,29 @@
 # Contributing
 
-Thanks for helping improve Jerkgram.
-
-## Before the first Stable public source snapshot
-
-Until the first Stable source tree is published, the most useful contributions are:
-
-- reproducible bug reports;
-- documentation corrections;
-- localization feedback;
-- release/source transparency review;
-- UI/runtime feedback from beta builds.
+CustomGram is a personal build of Jerkgram 1.2.0 with the Wraithgram feature port. Focused
+changes are welcome; broad rewrites are not.
 
 ## Bug reports
 
 Please include when possible:
 
-- Jerkgram version or build number;
-- iOS version;
-- device model;
+- build number and the commit you built from;
+- iOS version and device model;
 - exact reproduction steps;
-- expected behavior;
-- actual behavior;
-- screenshots or a short recording when they materially help.
+- expected and actual behaviour;
+- screenshots or a short recording when they help.
 
-Do not include private messages, credentials or other sensitive user data unless you have removed or redacted it safely.
+Do not include private messages, credentials, sessions, `api_hash` values or other sensitive
+data. Redact anything personal before posting.
 
 ## Pull requests
 
-Once the first Stable source snapshot exists, code contributions can be reviewed against a concrete public tree. Keep changes focused, explain the behavior they change, and avoid unrelated refactors in the same pull request.
+Keep changes focused and explain the behaviour they change. Do not mix unrelated refactors into
+one pull request. Code must keep working with the pinned Xcode from `versions.json`.
 
 ## Project principles
 
 - evidence over guesswork;
-- focused changes over broad speculative rewrites;
-- release source must correspond to real released code;
+- focused changes over speculative rewrites;
+- upstream copyright notices and license files stay intact;
 - privacy and user data deserve conservative handling.
