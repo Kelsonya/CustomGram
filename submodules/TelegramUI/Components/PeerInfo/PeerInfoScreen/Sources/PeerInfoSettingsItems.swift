@@ -387,7 +387,12 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []
     for section in SettingsSection.allCases {
         if let sectionItems = items[section], !sectionItems.isEmpty {
-            result.append((section, sectionItems))
+            // Preserve intervening wallet, proxy, app and pending-action sections.
+            if wgBottomSections.afterMyProfile.isEmpty, section == .shortcuts, result.last?.0 == AnyHashable(SettingsSection.myProfile) {
+                result[result.count - 1].1.append(contentsOf: sectionItems)
+            } else {
+                result.append((section, sectionItems))
+            }
         }
     }
     // WRAITH: see WGSettingsTabHooks above (shortcuts under «Мой профиль», rows at the bottom)

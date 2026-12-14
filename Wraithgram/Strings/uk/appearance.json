@@ -138,7 +138,7 @@
   "appearance.stickers.size": "Розмір стікерів",
   "appearance.stickers.previewReply": "Який милий! Ще є?",
   "appearance.theme.amoled": "AMOLED — чистий чорний",
-  "appearance.theme.amoledInfo": "Будь-яка темна тема, зокрема «Нічна», стає чорною",
+  "appearance.theme.amoledInfo": "Робить тло темної теми повністю чорним. На світлу тему не впливає.",
   "appearance.theme.amoledKeyboard": "AMOLED-клавіатура",
   "appearance.theme.amoledKeyboardInfo": "Чорна клавіатура в усіх полях введення, у темній темі — і чорні панелі емодзі та стікерів",
   "appearance.theme.amoledKeywords": "amoled чорна тема oled нічна",

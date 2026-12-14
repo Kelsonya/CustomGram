@@ -5971,7 +5971,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 if let current = self.regularSections[sectionId] {
                     sectionNode = current
                 } else {
-                    sectionNode = PeerInfoScreenItemSectionContainerNode(ghostBaseGlassEnabled: self.ghostBaseProfileBackgroundView != nil)
+                    sectionNode = PeerInfoScreenItemSectionContainerNode(ghostBaseGlassEnabled: self.ghostBaseProfileBackgroundView != nil, isSettingsCard: self.isSettings)
                     self.regularSections[sectionId] = sectionNode
                     self.scrollNode.insertSubnode(sectionNode, belowSubnode: self.paneContainerNode)
                     wasAdded = true

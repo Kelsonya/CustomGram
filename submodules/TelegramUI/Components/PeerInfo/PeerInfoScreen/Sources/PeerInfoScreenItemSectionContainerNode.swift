@@ -6,6 +6,7 @@ import AccountContext
 import TelegramPresentationData
 
 final class PeerInfoScreenItemSectionContainerNode: ASDisplayNode {
+    private let isSettingsCard: Bool
     private var ghostBaseGlassEnabled: Bool
     private var ghostBaseDarkBackgroundAlpha: CGFloat?
     private let backgroundNode: ASDisplayNode
@@ -17,7 +18,8 @@ final class PeerInfoScreenItemSectionContainerNode: ASDisplayNode {
     private var currentItems: [PeerInfoScreenItem] = []
     var itemNodes: [AnyHashable: PeerInfoScreenItemNode] = [:]
     
-    init(ghostBaseGlassEnabled: Bool = false) {
+    init(ghostBaseGlassEnabled: Bool = false, isSettingsCard: Bool = false) {
+        self.isSettingsCard = isSettingsCard
         self.ghostBaseGlassEnabled = ghostBaseGlassEnabled
         self.backgroundNode = ASDisplayNode()
         self.backgroundNode.isLayerBacked = true
@@ -45,7 +47,17 @@ final class PeerInfoScreenItemSectionContainerNode: ASDisplayNode {
     }
 
     func update(context: AccountContext, width: CGFloat, safeInsets: UIEdgeInsets, hasCorners: Bool, presentationData: PresentationData, items: [PeerInfoScreenItem], transition: ContainedViewLayoutTransition) -> CGFloat {
-        if self.ghostBaseGlassEnabled {
+        let ownsCardCorners = self.isSettingsCard || self.ghostBaseGlassEnabled
+        if self.isSettingsCard {
+            let theme = presentationData.theme
+            let fill = theme.list.itemBlocksBackgroundColor.withAlphaComponent(1.0)
+            // Some themes use exactly the same white (or black) for rows and Chats.
+            self.backgroundNode.backgroundColor = fill.rgb == theme.chatList.backgroundColor.rgb
+                ? fill.mixedWith(theme.list.itemPrimaryTextColor, alpha: UIAccessibility.isDarkerSystemColorsEnabled ? 0.14 : 0.06)
+                : fill
+            self.topSeparatorNode.backgroundColor = theme.list.itemBlocksSeparatorColor
+            self.bottomSeparatorNode.backgroundColor = theme.list.itemBlocksSeparatorColor
+        } else if self.ghostBaseGlassEnabled {
             let isDark = presentationData.theme.overallDarkAppearance
             self.backgroundNode.backgroundColor = UIColor(
                 white: isDark ? 0.0 : 1.0,
@@ -109,9 +121,9 @@ final class PeerInfoScreenItemSectionContainerNode: ASDisplayNode {
             
             let itemHeight: CGFloat
             if let infoItem = item as? PeerInfoScreenInfoItem {
-                infoItem.ghostBaseContainerBackgroundEnabled = self.ghostBaseGlassEnabled
+                infoItem.ghostBaseContainerBackgroundEnabled = ownsCardCorners
             }
-            if self.ghostBaseGlassEnabled {
+            if ownsCardCorners {
                 itemHeight = PresentationResourcesItemList.withGhostBaseGlassCornerFillerSuppressed {
                     itemNode.update(context: context, width: width, safeInsets: safeInsets, presentationData: presentationData, item: item, topItem: topItem, bottomItem: bottomItem, hasCorners: hasCorners, transition: itemTransition)
                 }
@@ -154,7 +166,7 @@ final class PeerInfoScreenItemSectionContainerNode: ASDisplayNode {
         
         transition.updateFrame(node: self.itemContainerNode, frame: CGRect(origin: CGPoint(), size: CGSize(width: width, height: contentHeight)))
         transition.updateFrame(node: self.backgroundNode, frame: CGRect(origin: CGPoint(x: 0.0, y: contentWithBackgroundOffset), size: CGSize(width: width, height: max(0.0, contentWithBackgroundHeight - contentWithBackgroundOffset))))
-        if self.ghostBaseGlassEnabled {
+        if ownsCardCorners {
             let containsBio = items.contains(where: { $0 is PeerInfoScreenMultilineInputItem })
             let radius: CGFloat = hasCorners ? (containsBio ? 26.0 : 16.0) : 0.0
             self.backgroundNode.cornerRadius = radius

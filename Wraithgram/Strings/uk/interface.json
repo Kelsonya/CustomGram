@@ -80,6 +80,7 @@
   "interface.chatList.hiddenPreviewHeader": "Текст повідомлень приховано",
   "interface.chatList.showPreviewAgain": "Знову показувати текст",
   "interface.common.hiddenLabel": "Приховано",
+  "interface.common.shownLabel": "Показано",
   "interface.common.hide": "Сховати",
   "interface.common.moveDown": "Нижче",
   "interface.common.moveUp": "Вище",

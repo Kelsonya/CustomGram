@@ -21,3 +21,11 @@ class RootTabBarTests(unittest.TestCase):
         self.assertIn("max(tabBarSystemItemThickness, (titleWidths.max() ?? 0.0) + 16.0)", LAYOUT)
         self.assertIn("x: tabBarInnerInset + CGFloat(index) * width", LAYOUT)
         self.assertIn("width: width, height: tabBarSystemItemThickness", LAYOUT)
+
+    def test_contacts_is_a_retained_tab_candidate_on_build_and_refresh(self):
+        root = (COMPONENTS.parent / "Sources/TelegramRootController.swift").read_text(encoding="utf-8")
+        self.assertTrue("ContactsController(context: self.context, isTab: true)" in root)
+        self.assertIn("controllers.append(contactsTabController)", root)
+        self.assertIn("self.contactsTabController = contactsTabController", root)
+        self.assertIn("contacts: self.contactsTabController", root)
+        self.assertNotIn("contacts: self.contactsController,", root)

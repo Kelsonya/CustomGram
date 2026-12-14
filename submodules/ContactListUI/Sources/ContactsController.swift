@@ -43,6 +43,9 @@ private final class HeaderContextReferenceContentSource: ContextReferenceContent
 public class ContactsController: ViewController {
     private let context: AccountContext
     
+    /// True for the Contacts tab of the tab bar; false for the screen pushed over Settings (with a back button).
+    let isTab: Bool
+    
     /// The contact list draws its own header (no Display bar); it takes part in navigation transitions itself.
     override public var navigationBarTransitionSource: NavigationBarTransitionSource? {
         guard self.isNodeLoaded else {
@@ -82,8 +85,9 @@ public class ContactsController: ViewController {
     
     /// The Contacts screen, pushed over Settings (Settings ▸ Contacts, `tg://contacts`): the header has a back button,
     /// Sort and Add.
-    public init(context: AccountContext) {
+    public init(context: AccountContext, isTab: Bool = false) {
         self.context = context
+        self.isTab = isTab
         
         self.presentationData = context.sharedContext.currentPresentationData.with { $0 }
         
@@ -92,6 +96,7 @@ public class ContactsController: ViewController {
         self.statusBar.statusBarStyle = self.presentationData.theme.rootController.statusBarStyle.style
         
         self.title = self.presentationData.strings.Contacts_Title
+        self.updateTabBarItem()
         
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
         
@@ -137,7 +142,19 @@ public class ContactsController: ViewController {
         self.statusBar.statusBarStyle = self.presentationData.theme.rootController.statusBarStyle.style
         
         self.title = self.presentationData.strings.Contacts_Title
+        self.updateTabBarItem()
         self.navigationItem.backBarButtonItem = UIBarButtonItem(title: self.presentationData.strings.Common_Back, style: .plain, target: nil, action: nil)
+    }
+    
+    private func updateTabBarItem() {
+        guard self.isTab else {
+            return
+        }
+        let icon = UIImage(bundleImageName: "Chat List/Tabs/IconContacts")
+        self.tabBarItem.title = self.presentationData.strings.Contacts_Title
+        self.tabBarItem.image = icon
+        self.tabBarItem.selectedImage = icon
+        self.tabBarItem.animationName = self.presentationData.reduceMotion ? nil : "TabContacts"
     }
     
     override public func loadDisplayNode() {

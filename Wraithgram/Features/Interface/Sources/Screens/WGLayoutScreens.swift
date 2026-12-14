@@ -73,7 +73,8 @@ enum WGTabBarScreens {
             let order = WGTabBarLayout.normalizedOrder(InterfaceSettings.tabOrder.value)
             var rows: [WGListRow] = [.header(WGStrings.Interface.TabBar.tabsHeader)]
             for id in order {
-                let label = WGTabBarScreens.isHidden(id, showsCallsTab: box.showsCallsTab) ? WGStrings.Interface.Common.hiddenLabel : ""
+                let isHidden = WGTabBarScreens.isHidden(id, showsCallsTab: box.showsCallsTab)
+                let label = isHidden ? WGStrings.Interface.Common.hiddenLabel : (WGTabBarLayout.hideableIds.contains(id) ? WGStrings.Interface.Common.shownLabel : "")
                 rows.append(.reorderable(id: id, title: WGTabBarScreens.title(id, strings: presentationData.strings), label: label))
             }
             rows.append(.footer(WGStrings.Interface.TabBar.tabsFooter))

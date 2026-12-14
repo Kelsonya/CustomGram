@@ -138,7 +138,7 @@
   "appearance.stickers.size": "Sticker size",
   "appearance.stickers.previewReply": "So cute! Got more?",
   "appearance.theme.amoled": "AMOLED: pure black",
-  "appearance.theme.amoledInfo": "Any dark theme, Night included, turns black",
+  "appearance.theme.amoledInfo": "Makes dark theme backgrounds pure black. Light themes are unchanged.",
   "appearance.theme.amoledKeyboard": "AMOLED keyboard",
   "appearance.theme.amoledKeyboardInfo": "A black keyboard in every text field, and black emoji and sticker panels in the dark theme",
   "appearance.theme.amoledKeywords": "amoled black theme oled night",

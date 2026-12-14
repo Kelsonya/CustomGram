@@ -18,11 +18,10 @@ public enum WGSettingsUI {
         }
         self.isRegistered = true
 
-        // The «Wraithgram» row in Telegram's Settings: a section of its own right after «My Profile»
-        // (owner, 2026-10-28), the standard 30 pt tile.
+        // Keep the client shortcut in the profile card, with the standard 30 pt tile.
         WGSettingsTabHooks.rows.register(WGSettingsTabRow(
             id: "wraithgram.menu",
-            placement: .ownSectionAfterMyProfile,
+            placement: .belowMyProfile,
             order: 0,
             icon: { _ in
                 return wgSettingsTileIcon()

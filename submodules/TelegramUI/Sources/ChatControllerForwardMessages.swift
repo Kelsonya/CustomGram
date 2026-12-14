@@ -221,7 +221,7 @@ extension ChatControllerImpl {
                                     }
                                     
                                     let ghostBaseSH1ScheduledSendEnabled = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false)
-                                    if ghostBaseSH1ScheduledSendEnabled && !shouldDivert {
+                                    if ghostBaseSH1ScheduledSendEnabled && !shouldDivert && peer.id != strongSelf.context.account.peerId {
                                         let ghostBaseSH1ScheduleTime = Int32(Date().timeIntervalSince1970) + 12
                                         peerMessages = peerMessages.map { message -> EnqueueMessage in
                                             return message.withUpdatedAttributes { attributes in

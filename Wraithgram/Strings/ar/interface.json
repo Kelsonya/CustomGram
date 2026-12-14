@@ -80,6 +80,7 @@
   "interface.chatList.hiddenPreviewHeader": "نص الرسائل مخفي",
   "interface.chatList.showPreviewAgain": "إظهار النص مجددًا",
   "interface.common.hiddenLabel": "مخفي",
+  "interface.common.shownLabel": "ظاهر",
   "interface.common.hide": "إخفاء",
   "interface.common.moveDown": "نقل للأسفل",
   "interface.common.moveUp": "نقل للأعلى",

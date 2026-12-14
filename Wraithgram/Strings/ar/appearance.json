@@ -138,7 +138,7 @@
   "appearance.stickers.size": "حجم الملصقات",
   "appearance.stickers.previewReply": "كم هو لطيف! هل لديك المزيد؟",
   "appearance.theme.amoled": "أسود خالص (AMOLED)",
-  "appearance.theme.amoledInfo": "أي سمة داكنة، بما فيها «الليلية»، تصبح سوداء",
+  "appearance.theme.amoledInfo": "يجعل خلفية السمة الداكنة سوداء تمامًا. لا يؤثر في السمة الفاتحة.",
   "appearance.theme.amoledKeyboard": "لوحة مفاتيح AMOLED",
   "appearance.theme.amoledKeyboardInfo": "لوحة مفاتيح سوداء في كل حقول الكتابة، ولوحات رموز تعبيرية وملصقات سوداء في السمة الداكنة",
   "appearance.theme.amoledKeywords": "amoled سمة سوداء oled ليلي",

@@ -80,6 +80,7 @@
   "interface.chatList.hiddenPreviewHeader": "Message text hidden",
   "interface.chatList.showPreviewAgain": "Show Text Again",
   "interface.common.hiddenLabel": "Hidden",
+  "interface.common.shownLabel": "Shown",
   "interface.common.hide": "Hide",
   "interface.common.moveDown": "Move Down",
   "interface.common.moveUp": "Move Up",

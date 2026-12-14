@@ -1390,7 +1390,7 @@ public enum WGStrings {
                 return WGLocalization.shared.string("appearance.theme.amoled")
             }
 
-            /// Any dark theme, Night included, turns black
+            /// Makes dark theme backgrounds pure black. Light themes are unchanged.
             public static var amoledInfo: Swift.String {
                 return WGLocalization.shared.string("appearance.theme.amoledInfo")
             }
@@ -7177,6 +7177,11 @@ public enum WGStrings {
             /// Show
             public static var show: Swift.String {
                 return WGLocalization.shared.string("interface.common.show")
+            }
+
+            /// Shown
+            public static var shownLabel: Swift.String {
+                return WGLocalization.shared.string("interface.common.shownLabel")
             }
         }
 

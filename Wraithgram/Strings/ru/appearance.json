@@ -138,7 +138,7 @@
   "appearance.stickers.size": "Размер стикеров",
   "appearance.stickers.previewReply": "Какой милый! Ещё есть?",
   "appearance.theme.amoled": "AMOLED — чистый чёрный",
-  "appearance.theme.amoledInfo": "Любая тёмная тема, в том числе «Ночная», становится чёрной",
+  "appearance.theme.amoledInfo": "Делает фон тёмной темы полностью чёрным. На светлую тему не влияет.",
   "appearance.theme.amoledKeyboard": "AMOLED-клавиатура",
   "appearance.theme.amoledKeyboardInfo": "Чёрная клавиатура во всех полях ввода, в тёмной теме — и чёрные панели эмодзи и стикеров",
   "appearance.theme.amoledKeywords": "amoled чёрная тема oled ночная",

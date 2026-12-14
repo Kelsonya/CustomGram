@@ -347,7 +347,7 @@ final class ContactsControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
         }
         
         // Pushed (from Settings) the header has a back button.
-        let backPressed: (() -> Void)? = { [weak self] in
+        let backPressed: (() -> Void)? = self.controller?.isTab == true ? nil : { [weak self] in
             self?.controller?.navigationController?.popViewController(animated: true)
         }
         let primaryContent = ChatListHeaderComponent.Content(

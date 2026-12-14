@@ -2316,7 +2316,7 @@ public final class ShareController: ViewController {
 
                     let ghostBasePostShareScheduledEnabled = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false)
 
-                    if ghostBasePostShareScheduledEnabled {
+                    if ghostBasePostShareScheduledEnabled && peerId != currentContext.context.account.peerId {
                         let ghostBasePostShareScheduleTime = Int32(Date().timeIntervalSince1970) + 12
 
                         messagesToEnqueue = messagesToEnqueue.map { message -> EnqueueMessage in

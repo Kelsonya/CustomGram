@@ -83,6 +83,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     
     /// The Contacts screen `openContacts()` pushed; `getContactsController()` returns it while it is open.
     private weak var contactsController: ContactsController?
+    /// Contacts as a real tab (retained: the organizer can show and hide it, the screen must survive).
+    private var contactsTabController: ContactsController?
     public var callListController: CallListController?
     public var chatListController: ChatListController?
     public var accountSettingsController: PeerInfoScreen?
@@ -296,6 +298,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     }
     
     public func getContactsController() -> ViewController? {
+        if let contactsTabController = self.contactsTabController, self.rootTabController?.controllers.contains(where: { $0 === contactsTabController }) == true {
+            return contactsTabController
+        }
         return self.contactsController
     }
     
@@ -357,6 +362,10 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         
         var controllers: [ViewController] = []
         
+        let contactsTabController = ContactsController(context: self.context, isTab: true)
+        controllers.append(contactsTabController)
+        self.contactsTabController = contactsTabController
+        
         if showCallsTab && !UserDefaults.standard.bool(forKey: "jerkgram.BotAccount.\(self.context.account.peerId.toInt64())") {
             controllers.append(callListController)
         }
@@ -384,7 +393,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         accountSettingsController.parentController = self
         controllers.append(accountSettingsController)
         // WRAITH: features may reorder, hide or add tabs (WGRootHooks.tabControllers)
-        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: contactsController, calls: showCallsTab ? callListController : nil, chatList: chatListController, settings: accountSettingsController))
+        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: contactsTabController, calls: showCallsTab ? callListController : nil, chatList: chatListController, settings: accountSettingsController))
                 
         let chatsIndex = controllers.firstIndex(where: { $0 === chatListController }) ?? 0
         tabBarController.setControllers(controllers, selectedIndex: WGRootHooks.selectedIndex(controllers, preferred: restoreSettignsController != nil ? accountSettingsController : chatListController, fallback: restoreSettignsController != nil ? (controllers.count - 1) : chatsIndex)) // WRAITH: selection after WGRootHooks.tabControllers
@@ -404,6 +413,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             return
         }
         var controllers: [ViewController] = []
+        if let contactsTabController = self.contactsTabController {
+            controllers.append(contactsTabController)
+        }
         if showCallsTab && !UserDefaults.standard.bool(forKey: "jerkgram.BotAccount.\(self.context.account.peerId.toInt64())") {
             controllers.append(self.callListController!)
         }
@@ -413,7 +425,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         controllers.append(self.chatListController!)
         controllers.append(self.accountSettingsController!)
         // WRAITH: features may reorder, hide or add tabs (WGRootHooks.tabControllers)
-        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: self.contactsController, calls: showCallsTab ? self.callListController : nil, chatList: self.chatListController!, settings: self.accountSettingsController!))
+        controllers = WGRootHooks.arrangeTabs(controllers, context: WGRootTabContext(context: self.context, contacts: self.contactsTabController, calls: showCallsTab ? self.callListController : nil, chatList: self.chatListController!, settings: self.accountSettingsController!))
 
         // A removed selected tab would otherwise fall back to index 0: select Chats instead.
         var selectedIndex: Int?
@@ -1055,7 +1067,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         }
     }
     
-    /// Contacts has no tab: the Settings tab, with the screen Settings ▸ Contacts pushes over it.
+    /// Contacts opens its tab when the bar has one; otherwise the screen is pushed over Settings (or over the chats
+    /// when the Settings tab is hidden), with a back button.
     public func openContacts() {
         guard let rootTabController = self.rootTabController else {
             return
@@ -1063,12 +1076,13 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         
         self.popToRoot(animated: false)
     
+        if let contactsTabController = self.contactsTabController, let index = rootTabController.controllers.firstIndex(where: { $0 === contactsTabController }) {
+            rootTabController.selectedIndex = index
+            return
+        }
+        
         if let index = rootTabController.controllers.firstIndex(where: { $0 is PeerInfoScreenImpl }) {
             rootTabController.selectedIndex = index
-        } else { // WRAITH: the tab can be hidden (WGRootHooks.tabControllers): the screen opens over the chats, with «Back»
-            let contactsController = ContactsController(context: self.context)
-            contactsController.navigationItem.leftBarButtonItem = nil
-            self.pushViewController(contactsController, animated: true)
         }
         
         let contactsController = ContactsController(context: self.context)
