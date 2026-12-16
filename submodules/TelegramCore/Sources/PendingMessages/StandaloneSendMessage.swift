@@ -118,6 +118,7 @@ public struct StandaloneSendEnqueueMessage {
 
 
 private func ghostBaseV10SApplyStandaloneSchedule(
+    accountPeerId: PeerId,
     peerId: PeerId,
     attributes: inout [MessageAttribute]
 ) {
@@ -148,9 +149,22 @@ private func ghostBaseV10SApplyStandaloneSchedule(
         return
     }
 
-    let scheduleTime =
-        Int32(Date().timeIntervalSince1970) + 12
-
+    // Saved Messages and secret chats are sent at once (see JerkgramScheduledSendPolicy).
+    guard let scheduleTime = JerkgramScheduledSendPolicy.scheduleTime(
+        enabled: true,
+        explicitScheduleTime: nil,
+        hasExistingSchedule: false,
+        isSelfDestructing: false,
+        inScheduledMessages: false,
+        target: JerkgramScheduledSendPolicy.Target(
+            isAccountPeer: peerId == accountPeerId,
+            isSecretChat: peerId.namespace == Namespaces.Peer.SecretChat,
+            isBot: false
+        ),
+        now: Int32(Date().timeIntervalSince1970)
+    ) else {
+        return
+    }
     attributes.append(
         OutgoingScheduleInfoMessageAttribute(
             scheduleTime: scheduleTime,
@@ -198,7 +212,7 @@ public func standaloneSendEnqueueMessages(
     
     let signals: [Signal<MessageResult, PendingMessageUploadError>] = messages.map { message in
         var attributes: [MessageAttribute] = []
-        ghostBaseV10SApplyStandaloneSchedule(peerId: peerId, attributes: &attributes)
+        ghostBaseV10SApplyStandaloneSchedule(accountPeerId: accountPeerId, peerId: peerId, attributes: &attributes)
         var text: String = ""
         var media: [Media] = []
         

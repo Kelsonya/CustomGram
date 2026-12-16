@@ -9313,6 +9313,28 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }
     }
         
+    var jerkgramIsScheduledMessagesSubject: Bool {
+        if case .scheduledMessages = self.presentationInterfaceState.subject {
+            return true
+        }
+        return false
+    }
+
+    /// What the chat is for `JerkgramScheduledSendPolicy`: Saved Messages, a secret chat and a bot are sent at once.
+    func jerkgramScheduledSendTarget() -> JerkgramScheduledSendPolicy.Target {
+        let peer = self.presentationInterfaceState.renderedPeer?.peer
+        let peerId = peer?.id ?? self.chatLocation.peerId
+        var isBot = false
+        if let user = peer as? TelegramUser, user.botInfo != nil {
+            isBot = true
+        }
+        return JerkgramScheduledSendPolicy.Target(
+            isAccountPeer: peerId == self.context.account.peerId,
+            isSecretChat: peerId?.namespace == Namespaces.Peer.SecretChat,
+            isBot: isBot
+        )
+    }
+
     func transformEnqueueMessages(_ messages: [EnqueueMessage], silentPosting: Bool, scheduleTime: Int32? = nil, repeatPeriod: Int32? = nil, postpone: Bool = false) -> [EnqueueMessage] {
         let ghostBaseScheduledSendEnabled = (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false
         let ghostBaseScheduleBaseTime = Int32(Date().timeIntervalSince1970) + 12
@@ -9492,7 +9514,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
 
                 let ghostBaseHasExistingSchedule = attributes.contains(where: { $0 is OutgoingScheduleInfoMessageAttribute })
                 let ghostBaseHasAutoremove = attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute })
-                let ghostBaseEffectiveScheduleTime: Int32? = (ghostBaseScheduledSendEnabled && scheduleTime == nil && !ghostBaseHasExistingSchedule && !ghostBaseHasAutoremove && !ghostBaseIsScheduledMessages) ? ghostBaseScheduleBaseTime : scheduleTime
+                let ghostBaseEffectiveScheduleTime: Int32? = JerkgramScheduledSendPolicy.scheduleTime(enabled: ghostBaseScheduledSendEnabled, explicitScheduleTime: scheduleTime, hasExistingSchedule: ghostBaseHasExistingSchedule, isSelfDestructing: ghostBaseHasAutoremove, inScheduledMessages: ghostBaseIsScheduledMessages, target: self.jerkgramScheduledSendTarget(), now: ghostBaseScheduleBaseTime - JerkgramScheduledSendPolicy.delaySeconds)
                 
                 if let sendPaidMessageStars = self.presentationInterfaceState.sendPaidMessageStars {
                     var effectivePostpone = postpone
@@ -9717,7 +9739,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 
                 var skipAddingTransitions = false
                 
-                let ghostBaseRuntimeScheduledSend = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false) && scheduleTime == nil
+                let ghostBaseRuntimeScheduledSend = JerkgramScheduledSendPolicy.delaysSend(enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false, explicitScheduleTime: scheduleTime, inScheduledMessages: strongSelf.jerkgramIsScheduledMessagesSubject, target: strongSelf.jerkgramScheduledSendTarget())
 
                 if shouldDivert || ghostBaseRuntimeScheduledSend {
                     skipAddingTransitions = true
@@ -9943,18 +9965,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool
             ) ?? false
 
-            let ghostBaseEffectiveScheduleTime: Int32?
-
-            if let scheduleTime = scheduleTime {
-                ghostBaseEffectiveScheduleTime = scheduleTime
-            } else if ghostBaseScheduledSend {
-                ghostBaseEffectiveScheduleTime =
-                    Int32(Date().timeIntervalSince1970) + 12
-
-
-            } else {
-                ghostBaseEffectiveScheduleTime = nil
-            }
+            let ghostBaseEffectiveScheduleTime: Int32? = JerkgramScheduledSendPolicy.scheduleTime(enabled: ghostBaseScheduledSend, explicitScheduleTime: scheduleTime, hasExistingSchedule: false, isSelfDestructing: false, inScheduledMessages: self.jerkgramIsScheduledMessagesSubject, target: self.jerkgramScheduledSendTarget(), now: Int32(Date().timeIntervalSince1970))
 
             let replyMessageSubject = self.presentationInterfaceState.interfaceState.replyMessageSubject
             

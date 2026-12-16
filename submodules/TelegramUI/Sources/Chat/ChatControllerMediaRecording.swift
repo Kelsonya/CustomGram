@@ -267,9 +267,12 @@ extension ChatControllerImpl {
             sendImmediately = true
         }
 
-        let ghostBaseScheduledVoiceDirectSendEnabled = (
-            JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool
-        ) ?? false
+        let ghostBaseScheduledVoiceDirectSendEnabled = JerkgramScheduledSendPolicy.delaysSend(
+            enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false,
+            explicitScheduleTime: nil,
+            inScheduledMessages: isScheduledMessages,
+            target: self.jerkgramScheduledSendTarget()
+        )
 
         if ghostBaseScheduledVoiceDirectSendEnabled,
            !isScheduledMessages,
@@ -768,19 +771,15 @@ extension ChatControllerImpl {
             
             let effectiveSilentPosting = silentPosting ?? self.presentationInterfaceState.interfaceState.silentPosting
 
-            let ghostBaseScheduledVoiceEnabled = (
-                JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool
-            ) ?? false
-
-            let ghostBaseEffectiveScheduleTime: Int32?
-            if let scheduleTime {
-                ghostBaseEffectiveScheduleTime = scheduleTime
-            } else if ghostBaseScheduledVoiceEnabled && !isScheduledMessages {
-                ghostBaseEffectiveScheduleTime =
-                    Int32(Date().timeIntervalSince1970) + 12
-            } else {
-                ghostBaseEffectiveScheduleTime = nil
-            }
+            let ghostBaseEffectiveScheduleTime: Int32? = JerkgramScheduledSendPolicy.scheduleTime(
+                enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false,
+                explicitScheduleTime: scheduleTime,
+                hasExistingSchedule: false,
+                isSelfDestructing: attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute }),
+                inScheduledMessages: isScheduledMessages,
+                target: self.jerkgramScheduledSendTarget(),
+                now: Int32(Date().timeIntervalSince1970)
+            )
 
             let transformedMessages = self.transformEnqueueMessages(
                 messages,

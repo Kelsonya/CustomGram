@@ -117,6 +117,20 @@ private let maxCdnFailuresBeforeFallback = 4
 private let maxCdnReuploadsPerBlock = 3
 private let maxCdnTokenRefreshes = 3
 
+// The master-datacenter part size and parallelism of a download: the boost policy's values, then the features' tuning
+// (`WGNetworkHooks.downloadParameters`; a story keeps the policy's part size). Both the start of a download and a change of
+// the boost mode while it runs go through these, so a mode change cannot drop the tuning of a running download.
+func fetchV2MasterPartSize(boostPartSize: Int64, isStory: Bool, size: Int64?, tune: (Int64, Int64?) -> Int64 = wgDownloadPartSize) -> Int64 {
+    if isStory {
+        return boostPartSize
+    }
+    return tune(boostPartSize, size)
+}
+
+func fetchV2MasterPendingParts(boostPendingParts: Int, size: Int64?, tune: (Int, Int64?) -> Int = wgDownloadPendingParts) -> Int {
+    return tune(boostPendingParts, size)
+}
+
 func cdnRedirectKeyMaterialIsValid(encryptionKey: Data, encryptionIv: Data) -> Bool {
     return encryptionKey.count == 32 && encryptionIv.count == 16
 }
@@ -513,11 +527,11 @@ private final class FetchImpl {
                 self.defaultPartSize = self.jerkgramBoost.partSize
             } else {
                 // WRAITH: features may tune download parts (WGNetworkHooks.downloadParameters)
-                self.defaultPartSize = wgDownloadPartSize(self.jerkgramBoost.partSize, fileSize: size)
+                self.defaultPartSize = fetchV2MasterPartSize(boostPartSize: self.jerkgramBoost.partSize, isStory: false, size: size)
             }
             self.cdnPartSize = 128 * 1024
             // WRAITH: features may tune download parts (WGNetworkHooks.downloadParameters)
-            self.masterPendingParts = wgDownloadPendingParts(self.jerkgramBoost.maxPendingParts, fileSize: size)
+            self.masterPendingParts = fetchV2MasterPendingParts(boostPendingParts: self.jerkgramBoost.maxPendingParts, size: size)
             self.cdnPendingParts = self.fastDownloads ? fastDownloadCdnPendingParts : 6
             if self.jerkgramBoost.mode != .off && JerkgramDownloadBoostSettings.takeDebugLogSlot() {
                 Logger.shared.log("JerkgramDownloadBoost", "mode=" + self.jerkgramBoost.mode.rawValue + " path=DC rust=" + String(self.fastDownloads) + " part=" + String(self.defaultPartSize) + " pending=" + String(self.masterPendingParts) + " initialWindow=" + String(self.jerkgramBoost.initialWindow))
@@ -549,11 +563,11 @@ private final class FetchImpl {
             let effectiveBoost = JerkgramDownloadBoostPolicy.parameters(mode: JerkgramDownloadBoostSettings.mode(accountPeerId: self.accountPeerId.toInt64()), size: self.size, isStory: self.jerkgramBoostIsStory, fastDownloads: self.fastDownloads, encrypted: self.encryptionKey != nil)
             if effectiveBoost.mode != self.jerkgramBoost.mode {
                 self.jerkgramBoost = effectiveBoost
-                self.defaultPartSize = effectiveBoost.partSize
-                self.masterPendingParts = effectiveBoost.maxPendingParts
+                self.defaultPartSize = fetchV2MasterPartSize(boostPartSize: effectiveBoost.partSize, isStory: self.jerkgramBoostIsStory, size: self.size)
+                self.masterPendingParts = fetchV2MasterPendingParts(boostPendingParts: effectiveBoost.maxPendingParts, size: self.size)
                 if case let .fetching(state)? = self.state, case .datacenter = state.fetchLocation {
-                    state.partSize = effectiveBoost.partSize
-                    state.maxPendingParts = effectiveBoost.maxPendingParts
+                    state.partSize = self.defaultPartSize
+                    state.maxPendingParts = self.masterPendingParts
                     state.window = effectiveBoost.initialWindow
                 }
             }

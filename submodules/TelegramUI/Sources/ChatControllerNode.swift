@@ -5201,7 +5201,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                 isScheduledMessages = true
             }
             
-            let ghostBaseRuntimeScheduledSend = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false) && scheduleTime == nil && !isScheduledMessages
+            let ghostBaseRuntimeScheduledSend = JerkgramScheduledSendPolicy.delaysSend(enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false, explicitScheduleTime: scheduleTime, inScheduledMessages: isScheduledMessages, target: self.controller?.jerkgramScheduledSendTarget() ?? .ordinary)
 
             if let _ = effectivePresentationInterfaceState.slowmodeState, !isScheduledMessages && scheduleTime == nil && !ghostBaseRuntimeScheduledSend {
                 if let rect = self.frameForInputActionButton() {
@@ -5610,9 +5610,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                     
                     JerkgramPerformanceDiagnostics.shared.measureOperation(.sendEnqueue) { self.sendMessages(messages, silentPosting, scheduleTime, repeatPeriod, messages.count > 1, postpone) }
 
-                    let ghostBaseScheduledSendEnabled = (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false
-
-                    if ghostBaseScheduledSendEnabled && scheduleTime == nil {
+                    if ghostBaseRuntimeScheduledSend {
                         self.collapseInput()
 
                         self.ignoreUpdateHeight = true
