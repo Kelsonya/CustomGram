@@ -168,31 +168,29 @@ public enum WGSendDelayPolicy {
     /// nil = send now. One delay for text and media. `peer` is the chat as stored (asked inside the
     /// transaction); only when Postbox does not know it does the peer kind cache decide «bot».
     public static func scheduleTime(account: WGAccountID, accountPeerId: PeerId, peerId: PeerId, peer: Peer?, serverTime: Double) -> Int32? {
-        if !WGGhostSettings.sendDelayEnabled.value(for: account) {
-            return nil
-        }
-        // «Избранное» is a notebook: a scheduled message there is a reminder, not a hidden send.
-        if peerId == accountPeerId {
-            return nil
-        }
-        // Secret chats can not schedule; bots refuse scheduled messages (SCHEDULE_BOT_NOT_ALLOWED).
-        if peerId.namespace == Namespaces.Peer.SecretChat {
-            return nil
-        }
+        let isBot: Bool
         if let peer {
             if let user = peer as? TelegramUser, user.botInfo != nil {
-                return nil
+                isBot = true
+            } else {
+                isBot = false
             }
-        } else if WGGhostPeerTraits.shared.isBot(peerId, account: account) {
-            return nil
+        } else {
+            isBot = WGGhostPeerTraits.shared.isBot(peerId, account: account)
         }
-        // The server sends at once anything scheduled less than ~10 s ahead: the range keeps a margin.
-        let delay = WGSendDelaySeconds.clamped(WGGhostSettings.sendDelaySeconds.value(for: account))
-        return Int32(serverTime + delay)
+        return WGSendDelayDecision.scheduleTime(
+            enabled: WGGhostSettings.sendDelayEnabled.value(for: account),
+            isAccountPeer: peerId == accountPeerId,
+            isSecretChat: peerId.namespace == Namespaces.Peer.SecretChat,
+            isBot: isBot,
+            mustSendImmediately: false,
+            delaySeconds: WGGhostSettings.sendDelaySeconds.value(for: account),
+            serverTime: serverTime
+        )
     }
 
-    /// Whether a batch must go out as is: already scheduled, paid, or self-destructing. `attributes`
-    /// — of every message of the batch.
+    /// Whether a batch must go out as is: already scheduled, paid, or self-destructing (view-once or timed TTL).
+    /// `attributes` — of every message of the batch.
     public static func mustSendImmediately(_ attributes: [[MessageAttribute]]) -> Bool {
         for messageAttributes in attributes {
             for attribute in messageAttributes {
@@ -202,10 +200,10 @@ public enum WGSendDelayPolicy {
                 if attribute is PaidStarsMessageAttribute {
                     return true
                 }
-                if let attribute = attribute as? AutoremoveTimeoutMessageAttribute, attribute.timeout == viewOnceTimeout {
+                if attribute is AutoremoveTimeoutMessageAttribute {
                     return true
                 }
-                if let attribute = attribute as? AutoclearTimeoutMessageAttribute, attribute.timeout == viewOnceTimeout {
+                if attribute is AutoclearTimeoutMessageAttribute {
                     return true
                 }
             }

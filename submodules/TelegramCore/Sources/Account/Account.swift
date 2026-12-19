@@ -1043,7 +1043,6 @@ public enum JerkgramActivityGhostRuntime {
 public enum JerkgramHotSettings {
     public static let keys: Set<String> = [
         "jerkgram.Appearance.MessageSeconds",
-        "jerkgram.GhostMode.ScheduledSend",
         "jerkgram.Messages.SendTextStyle",
         "jerkgram.Messages.ShowDeleted",
         "jerkgram.Messages.ShowEditHistory",

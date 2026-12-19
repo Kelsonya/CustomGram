@@ -117,83 +117,6 @@ public struct StandaloneSendEnqueueMessage {
 }
 
 
-private func ghostBaseV10SApplyStandaloneSchedule(
-    accountPeerId: PeerId,
-    peerId: PeerId,
-    attributes: inout [MessageAttribute]
-) {
-    let standardDefaults = UserDefaults.standard
-    let sharedDefaults = UserDefaults(
-        suiteName: "group.com.jerkgram.ios"
-    )
-
-    let standardEnabled = (
-        standardDefaults.object(
-            forKey: "jerkgram.GhostMode.ScheduledSend"
-        ) as? Bool
-    ) ?? false
-
-    let sharedEnabled = (
-        sharedDefaults?.object(
-            forKey: "jerkgram.GhostMode.ScheduledSend"
-        ) as? Bool
-    ) ?? false
-
-    if !standardEnabled && !sharedEnabled {
-        return
-    }
-
-    if attributes.contains(where: {
-        $0 is OutgoingScheduleInfoMessageAttribute
-    }) {
-        return
-    }
-
-    // Saved Messages and secret chats are sent at once (see JerkgramScheduledSendPolicy).
-    guard let scheduleTime = JerkgramScheduledSendPolicy.scheduleTime(
-        enabled: true,
-        explicitScheduleTime: nil,
-        hasExistingSchedule: false,
-        isSelfDestructing: false,
-        inScheduledMessages: false,
-        target: JerkgramScheduledSendPolicy.Target(
-            isAccountPeer: peerId == accountPeerId,
-            isSecretChat: peerId.namespace == Namespaces.Peer.SecretChat,
-            isBot: false
-        ),
-        now: Int32(Date().timeIntervalSince1970)
-    ) else {
-        return
-    }
-    attributes.append(
-        OutgoingScheduleInfoMessageAttribute(
-            scheduleTime: scheduleTime,
-            repeatPeriod: nil
-        )
-    )
-
-    let counterKey =
-        "jerkgram.SH2.StandaloneScheduledIntercept.Count"
-
-    let nextCount = max(
-        standardDefaults.integer(forKey: counterKey),
-        sharedDefaults?.integer(forKey: counterKey) ?? 0
-    ) + 1
-
-    standardDefaults.set(nextCount, forKey: counterKey)
-    sharedDefaults?.set(nextCount, forKey: counterKey)
-
-    standardDefaults.set(
-        "\(peerId)",
-        forKey: "jerkgram.SH2.LastStandalonePeerId"
-    )
-
-    standardDefaults.set(
-        Int(scheduleTime),
-        forKey: "jerkgram.SH2.LastStandaloneScheduleTime"
-    )
-}
-
 public func standaloneSendEnqueueMessages(
     accountPeerId: PeerId,
     postbox: Postbox,
@@ -212,7 +135,6 @@ public func standaloneSendEnqueueMessages(
     
     let signals: [Signal<MessageResult, PendingMessageUploadError>] = messages.map { message in
         var attributes: [MessageAttribute] = []
-        ghostBaseV10SApplyStandaloneSchedule(accountPeerId: accountPeerId, peerId: peerId, attributes: &attributes)
         var text: String = ""
         var media: [Media] = []
         

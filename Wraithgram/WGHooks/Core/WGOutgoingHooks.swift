@@ -98,6 +98,58 @@ public enum WGOutgoingHooks {
     /// copies — on every path that forwards (the share sheet, profile media, search, the forward
     /// panel), not only the chat's own forward flow. nil = nothing to change; the first non-nil wins.
     public static let forwardCopies = WGHookPoint<(Account, [EnqueueMessage]) -> Signal<[EnqueueMessage], NoError>?>("outgoing.forwardCopies")
+
+    /// Synchronous UI query: whether `sendDelay` will schedule an outgoing send to `peerId` instead of
+    /// posting it into the live history right away. The composer, media picker, voice/video recorders
+    /// and story reply bar ask this before creating a transition snapshot that waits for a live
+    /// `Namespaces.Message.Cloud` bubble — a delayed send lands in `ScheduledCloud` until the server
+    /// delivers it, so waiting for a live bubble would stall the input bar for the entire delay.
+    public static func willDelaySend(
+        accountPeerId: PeerId,
+        peerId: PeerId?,
+        peer: Peer? = nil,
+        explicitScheduleTime: Int32? = nil,
+        inScheduledMessages: Bool = false,
+        isPaid: Bool = false,
+        isSelfDestructing: Bool = false,
+        attributes: [[MessageAttribute]] = []
+    ) -> Bool {
+        if explicitScheduleTime != nil || inScheduledMessages || isPaid || isSelfDestructing {
+            return false
+        }
+        guard let peerId, !WGOutgoingHooks.sendDelay.isEmpty else {
+            return false
+        }
+        let request = WGOutgoingDelayRequest(
+            accountPeerId: accountPeerId,
+            peerId: peerId,
+            peer: peer,
+            attributes: attributes,
+            serverTime: 0.0
+        )
+        return wgOutgoingSendDelay(request) != nil
+    }
+
+    public static func willDelaySend(
+        accountPeerId: EnginePeer.Id,
+        enginePeer: EnginePeer,
+        explicitScheduleTime: Int32? = nil,
+        inScheduledMessages: Bool = false,
+        isPaid: Bool = false,
+        isSelfDestructing: Bool = false,
+        attributes: [[MessageAttribute]] = []
+    ) -> Bool {
+        return WGOutgoingHooks.willDelaySend(
+            accountPeerId: accountPeerId,
+            peerId: enginePeer.id,
+            peer: enginePeer._asPeer(),
+            explicitScheduleTime: explicitScheduleTime,
+            inScheduledMessages: inScheduledMessages,
+            isPaid: isPaid,
+            isSelfDestructing: isSelfDestructing,
+            attributes: attributes
+        )
+    }
 }
 
 /// WRAITH hook target: `enqueueMessages`, after the text stages. The batch as it is (synchronously)

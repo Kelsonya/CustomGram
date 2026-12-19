@@ -1917,19 +1917,8 @@ public final class ShareController: ViewController {
                 subject = selectedValue.subject
             }
             
-            func transformMessages(_ messages: [EnqueueMessage], showNames: Bool, silently: Bool, sendPaidMessageStars: StarsAmount?, peerId: PeerId) -> [EnqueueMessage] {
-                let ghostBaseScheduledSendEnabled = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false)
-                let ghostBaseShareScheduleTime: Int32? = JerkgramScheduledSendPolicy.scheduleTime(enabled: ghostBaseScheduledSendEnabled, explicitScheduleTime: nil, hasExistingSchedule: false, isSelfDestructing: false, inScheduledMessages: false, target: JerkgramScheduledSendPolicy.Target(isAccountPeer: peerId == currentContext.context.account.peerId, isSecretChat: peerId.namespace == Namespaces.Peer.SecretChat, isBot: false), now: Int32(Date().timeIntervalSince1970))
-
+            func transformMessages(_ messages: [EnqueueMessage], showNames: Bool, silently: Bool, sendPaidMessageStars: StarsAmount?) -> [EnqueueMessage] {
                 return messages.map { message in
-                    let ghostBaseCanScheduleShareMessage: Bool
-                    switch message {
-                    case let .message(text: _, attributes: _, inlineStickers: _, mediaReference: mediaReference, threadId: _, replyToMessageId: _, replyToStoryId: _, localGroupingKey: _, correlationId: _, bubbleUpEmojiOrStickersets: _):
-                        ghostBaseCanScheduleShareMessage = mediaReference == nil
-                    case .forward:
-                        ghostBaseCanScheduleShareMessage = false
-                    }
-
                     return message.withUpdatedAttributes({ attributes in
                         var attributes = attributes
                         if !showNames {
@@ -1940,10 +1929,6 @@ public final class ShareController: ViewController {
                         }
                         if let sendPaidMessageStars {
                             attributes.append(PaidStarsMessageAttribute(stars: sendPaidMessageStars, postponeSending: false))
-                        }
-                        if ghostBaseCanScheduleShareMessage, let ghostBaseShareScheduleTime {
-                            attributes.removeAll(where: { $0 is OutgoingScheduleInfoMessageAttribute })
-                            attributes.append(OutgoingScheduleInfoMessageAttribute(scheduleTime: ghostBaseShareScheduleTime, repeatPeriod: nil))
                         }
                         return attributes
                     })
@@ -1987,7 +1972,7 @@ public final class ShareController: ViewController {
                     } else {
                         messages.append(.message(text: url, attributes: [], inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
                     }
-                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId], peerId: peerId)
+                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId])
                     shareSignals.append(enqueueMessages(account: currentContext.context.account, peerId: peerId, messages: messages))
                 }
             case let .text(string):
@@ -2021,7 +2006,7 @@ public final class ShareController: ViewController {
                         messages.append(.message(text: text, attributes: [], inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
                     }
                     messages.append(.message(text: string, attributes: [], inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
-                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId], peerId: peerId)
+                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId])
                     shareSignals.append(enqueueMessages(account: currentContext.context.account, peerId: peerId, messages: messages))
                 }
             case let .quote(string, url):
@@ -2058,7 +2043,7 @@ public final class ShareController: ViewController {
                     attributedText.append(NSAttributedString(string: "\n\n\(url)"))
                     let entities = generateChatInputTextEntities(attributedText)
                     messages.append(.message(text: attributedText.string, attributes: [TextEntitiesMessageAttribute(entities: entities)], inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
-                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId], peerId: peerId)
+                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId])
                     shareSignals.append(enqueueMessages(account: currentContext.context.account, peerId: peerId, messages: messages))
                 }
             case let .image(representations):
@@ -2089,7 +2074,7 @@ public final class ShareController: ViewController {
                     
                     var messages: [EnqueueMessage] = []
                     messages.append(.message(text: text, attributes: [], inlineStickers: [:], mediaReference: .standalone(media: TelegramMediaImage(imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: Int64.random(in: Int64.min ... Int64.max)), representations: representations.map({ $0.representation }), immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])), threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
-                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId], peerId: peerId)
+                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId])
                     shareSignals.append(enqueueMessages(account: currentContext.context.account, peerId: peerId, messages: messages))
                 }
             case let .media(mediaReference, mediaParameters):
@@ -2183,7 +2168,7 @@ public final class ShareController: ViewController {
                     } else {
                         messages.append(.message(text: sendTextAsCaption ? text : "", attributes: attributes, inlineStickers: [:], mediaReference: mediaReference, threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
                     }
-                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId], peerId: peerId)
+                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId])
                     shareSignals.append(enqueueMessages(account: currentContext.context.account, peerId: peerId, messages: messages))
                 }
             case let .mapMedia(media):
@@ -2217,7 +2202,7 @@ public final class ShareController: ViewController {
                         messages.append(.message(text: text, attributes: [], inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
                     }
                     messages.append(.message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: media), threadId: threadId, replyToMessageId: replyToMessageId.flatMap { EngineMessageReplySubject(messageId: $0, quote: nil, innerSubject: nil) }, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
-                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId], peerId: peerId)
+                    messages = transformMessages(messages, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId])
                     shareSignals.append(enqueueMessages(account: currentContext.context.account, peerId: peerId, messages: messages))
                 }
             case let .messages(messages):
@@ -2312,52 +2297,7 @@ public final class ShareController: ViewController {
                         correlationIds.append(correlationId)
                         messagesToEnqueue.append(.forward(source: message.id, threadId: threadId, grouping: .auto, attributes: [], correlationId: correlationId))
                     }
-                    messagesToEnqueue = transformMessages(messagesToEnqueue, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId], peerId: peerId)
-
-                    let ghostBasePostShareScheduledEnabled = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false)
-
-                    if ghostBasePostShareScheduledEnabled && peerId != currentContext.context.account.peerId {
-                        let ghostBasePostShareScheduleTime = Int32(Date().timeIntervalSince1970) + 12
-
-                        messagesToEnqueue = messagesToEnqueue.map { message -> EnqueueMessage in
-                            return message.withUpdatedAttributes { attributes in
-                                var attributes = attributes
-
-                                if !attributes.contains(where: { $0 is OutgoingScheduleInfoMessageAttribute }) {
-                                    attributes.append(
-                                        OutgoingScheduleInfoMessageAttribute(
-                                            scheduleTime: ghostBasePostShareScheduleTime,
-                                            repeatPeriod: nil
-                                        )
-                                    )
-                                }
-
-                                return attributes
-                            }
-                        }
-
-                        UserDefaults.standard.set(
-                            UserDefaults.standard.integer(
-                                forKey: "jerkgram.SH1.ShareScheduledIntercept.Count"
-                            ) + 1,
-                            forKey: "jerkgram.SH1.ShareScheduledIntercept.Count"
-                        )
-
-                        UserDefaults.standard.set(
-                            "\(peerId)",
-                            forKey: "jerkgram.SH1.LastSharePeerId"
-                        )
-
-                        UserDefaults.standard.set(
-                            messagesToEnqueue.count,
-                            forKey: "jerkgram.SH1.LastShareMessageCount"
-                        )
-
-                        UserDefaults.standard.set(
-                            Int(ghostBasePostShareScheduleTime),
-                            forKey: "jerkgram.SH1.LastShareScheduleTime"
-                        )
-                    }
+                    messagesToEnqueue = transformMessages(messagesToEnqueue, showNames: showNames, silently: silently, sendPaidMessageStars: requiresStars[peerId])
 
                     shareSignals.append(enqueueMessages(account: currentContext.context.account, peerId: peerId, messages: messagesToEnqueue))
                 }

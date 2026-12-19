@@ -1893,6 +1893,7 @@ public class VideoMessageCameraScreen: ViewController {
     fileprivate var allowLiveUpload: Bool
     fileprivate var viewOnceAvailable: Bool
     
+    fileprivate let delaysSend: (Bool) -> Bool
     fileprivate let completion: (EnqueueMessage?, Bool?, Int32?, Int32?) -> Void
     
     private var audioSessionDisposable: Disposable?
@@ -2051,6 +2052,7 @@ public class VideoMessageCameraScreen: ViewController {
         viewOnceAvailable: Bool,
         inputPanelFrame: (CGRect, Bool),
         chatNode: ASDisplayNode?,
+        delaysSend: @escaping (Bool) -> Bool = { _ in false },
         completion: @escaping (EnqueueMessage?, Bool?, Int32?, Int32?) -> Void
     ) {
         self.context = context
@@ -2059,6 +2061,7 @@ public class VideoMessageCameraScreen: ViewController {
         self.viewOnceAvailable = viewOnceAvailable
         self.inputPanelFrame = inputPanelFrame
         self.chatNode = chatNode
+        self.delaysSend = delaysSend
         self.completion = completion
         
         self.recordingStatus = RecordingStatus(micLevel: self.micLevelValue.get(), duration: self.durationValue.get())
@@ -2112,8 +2115,8 @@ public class VideoMessageCameraScreen: ViewController {
                 if skipAction {
                     return
                 }
-                let ghostBaseRuntimeScheduledSend = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false) && scheduleTime == nil
-                self.isSendingImmediately = !ghostBaseRuntimeScheduledSend
+                let wgIsDelayedSend = scheduleTime == nil && self.delaysSend(self.cameraState.isViewOnceEnabled)
+                self.isSendingImmediately = !wgIsDelayedSend
                 self.waitingForNextResult = true
                 self.node.stopRecording.invoke(Void())
             } else {

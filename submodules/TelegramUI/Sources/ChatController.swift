@@ -9320,33 +9320,29 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         return false
     }
 
-    /// What the chat is for `JerkgramScheduledSendPolicy`: Saved Messages, a secret chat and a bot are sent at once.
-    func jerkgramScheduledSendTarget() -> JerkgramScheduledSendPolicy.Target {
+    /// Whether the unified send delay (`WGOutgoingHooks.sendDelay`) will schedule an outgoing batch in
+    /// this chat instead of posting it into `Namespaces.Message.Cloud` right away.
+    func wgWillDelaySend(
+        explicitScheduleTime: Int32? = nil,
+        isSelfDestructing: Bool = false,
+        attributes: [[MessageAttribute]] = []
+    ) -> Bool {
         let peer = self.presentationInterfaceState.renderedPeer?.peer
         let peerId = peer?.id ?? self.chatLocation.peerId
-        var isBot = false
-        if let user = peer as? TelegramUser, user.botInfo != nil {
-            isBot = true
-        }
-        return JerkgramScheduledSendPolicy.Target(
-            isAccountPeer: peerId == self.context.account.peerId,
-            isSecretChat: peerId?.namespace == Namespaces.Peer.SecretChat,
-            isBot: isBot
+        return WGOutgoingHooks.willDelaySend(
+            accountPeerId: self.context.account.peerId,
+            peerId: peerId,
+            peer: peer,
+            explicitScheduleTime: explicitScheduleTime,
+            inScheduledMessages: self.jerkgramIsScheduledMessagesSubject,
+            isPaid: self.presentationInterfaceState.sendPaidMessageStars != nil,
+            isSelfDestructing: isSelfDestructing,
+            attributes: attributes
         )
     }
 
     func transformEnqueueMessages(_ messages: [EnqueueMessage], silentPosting: Bool, scheduleTime: Int32? = nil, repeatPeriod: Int32? = nil, postpone: Bool = false) -> [EnqueueMessage] {
-        let ghostBaseScheduledSendEnabled = (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false
-        let ghostBaseScheduleBaseTime = Int32(Date().timeIntervalSince1970) + 12
-
         let ghostBaseSendTextStyle = (JerkgramHotSettings.object(forKey: "jerkgram.Messages.SendTextStyle") as? String) ?? "normal"
-
-        let ghostBaseIsScheduledMessages: Bool
-        if case .scheduledMessages = self.presentationInterfaceState.subject {
-            ghostBaseIsScheduledMessages = true
-        } else {
-            ghostBaseIsScheduledMessages = false
-        }
 
         var defaultThreadId: Int64?
         var defaultReplyMessageSubject: EngineMessageReplySubject?
@@ -9512,10 +9508,6 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     }
                 }
 
-                let ghostBaseHasExistingSchedule = attributes.contains(where: { $0 is OutgoingScheduleInfoMessageAttribute })
-                let ghostBaseHasAutoremove = attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute })
-                let ghostBaseEffectiveScheduleTime: Int32? = JerkgramScheduledSendPolicy.scheduleTime(enabled: ghostBaseScheduledSendEnabled, explicitScheduleTime: scheduleTime, hasExistingSchedule: ghostBaseHasExistingSchedule, isSelfDestructing: ghostBaseHasAutoremove, inScheduledMessages: ghostBaseIsScheduledMessages, target: self.jerkgramScheduledSendTarget(), now: ghostBaseScheduleBaseTime - JerkgramScheduledSendPolicy.delaySeconds)
-                
                 if let sendPaidMessageStars = self.presentationInterfaceState.sendPaidMessageStars {
                     var effectivePostpone = postpone
                     for i in (0 ..< attributes.count).reversed() {
@@ -9527,19 +9519,19 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     attributes.append(PaidStarsMessageAttribute(stars: sendPaidMessageStars, postponeSending: effectivePostpone))
                 }
                 
-                if silentPosting || ghostBaseEffectiveScheduleTime != nil {
+                if silentPosting || scheduleTime != nil {
                     for i in (0 ..< attributes.count).reversed() {
                         if attributes[i] is NotificationInfoMessageAttribute {
                             attributes.remove(at: i)
-                        } else if let _ = ghostBaseEffectiveScheduleTime, attributes[i] is OutgoingScheduleInfoMessageAttribute {
+                        } else if let _ = scheduleTime, attributes[i] is OutgoingScheduleInfoMessageAttribute {
                             attributes.remove(at: i)
                         }
                     }
                     if silentPosting {
                         attributes.append(NotificationInfoMessageAttribute(flags: .muted))
                     }
-                    if let ghostBaseEffectiveScheduleTime {
-                         attributes.append(OutgoingScheduleInfoMessageAttribute(scheduleTime: ghostBaseEffectiveScheduleTime, repeatPeriod: repeatPeriod))
+                    if let scheduleTime {
+                         attributes.append(OutgoingScheduleInfoMessageAttribute(scheduleTime: scheduleTime, repeatPeriod: repeatPeriod))
                     }
                 }
                 
@@ -9739,9 +9731,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 
                 var skipAddingTransitions = false
                 
-                let ghostBaseRuntimeScheduledSend = JerkgramScheduledSendPolicy.delaysSend(enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false, explicitScheduleTime: scheduleTime, inScheduledMessages: strongSelf.jerkgramIsScheduledMessagesSubject, target: strongSelf.jerkgramScheduledSendTarget())
+                let wgIsDelayedSend = strongSelf.wgWillDelaySend(explicitScheduleTime: scheduleTime, attributes: items.map { $0.message.attributes })
 
-                if shouldDivert || ghostBaseRuntimeScheduledSend {
+                if shouldDivert || wgIsDelayedSend {
                     skipAddingTransitions = true
                 }
                 if !animateTransition {
@@ -9760,7 +9752,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     
                     if let uniqueId = item.uniqueId, !item.isFile && !skipAddingTransitions {
                         let correlationId: Int64
-                        var addTransition = scheduleTime == nil && !ghostBaseRuntimeScheduledSend
+                        var addTransition = scheduleTime == nil && !wgIsDelayedSend
                         if let groupingKey = message.groupingKey {
                             if let existing = groupedCorrelationIds[groupingKey] {
                                 correlationId = existing
@@ -9904,7 +9896,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         }
                     }
                     
-                    strongSelf.chatDisplayNode.setupSendActionOnViewUpdate({
+                    let finishMediaSendUI: () -> Void = {
                         if let strongSelf = self {
                             strongSelf.chatDisplayNode.collapseInput()
 
@@ -9913,10 +9905,16 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                             })
                         }
                         completionImpl?()
-                    }, usedCorrelationId)
+                    }
+                    if !wgIsDelayedSend {
+                        strongSelf.chatDisplayNode.setupSendActionOnViewUpdate(finishMediaSendUI, usedCorrelationId)
+                    }
 
                     addTransitionNodes()
                     strongSelf.sendMessages(messages.map { $0.withUpdatedReplyToMessageId(replyMessageSubject?.subjectModel) }, media: true, presentSchedulePickerInOverlay: presentSchedulePickerInOverlay)
+                    if wgIsDelayedSend {
+                        finishMediaSendUI()
+                    }
                 }
                 
                 if let targetThreadId {
@@ -9961,17 +9959,12 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             guard let self else {
                 return
             }
-            let ghostBaseScheduledSend = (
-                JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool
-            ) ?? false
-
-            let ghostBaseEffectiveScheduleTime: Int32? = JerkgramScheduledSendPolicy.scheduleTime(enabled: ghostBaseScheduledSend, explicitScheduleTime: scheduleTime, hasExistingSchedule: false, isSelfDestructing: false, inScheduledMessages: self.jerkgramIsScheduledMessagesSubject, target: self.jerkgramScheduledSendTarget(), now: Int32(Date().timeIntervalSince1970))
-
+            let wgIsDelayedSend = self.wgWillDelaySend(explicitScheduleTime: scheduleTime)
             let replyMessageSubject = self.presentationInterfaceState.interfaceState.replyMessageSubject
             
             let sendPaidMessageStars = self.presentationInterfaceState.sendPaidMessageStars
-            if self.context.engine.messages.enqueueOutgoingMessageWithChatContextResult(to: peerId, threadId: self.chatLocation.threadId, botId: results.botId, result: result, replyToMessageId: replyMessageSubject?.subjectModel, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: ghostBaseEffectiveScheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone) {
-                self.chatDisplayNode.setupSendActionOnViewUpdate({ [weak self] in
+            if self.context.engine.messages.enqueueOutgoingMessageWithChatContextResult(to: peerId, threadId: self.chatLocation.threadId, botId: results.botId, result: result, replyToMessageId: replyMessageSubject?.subjectModel, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone) {
+                let resetContextResultUI: () -> Void = { [weak self] in
                     if let strongSelf = self {
                         strongSelf.chatDisplayNode.collapseInput()
                         
@@ -9995,7 +9988,12 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                             return state
                         })
                     }
-                }, nil)
+                }
+                if wgIsDelayedSend || scheduleTime != nil {
+                    resetContextResultUI()
+                } else {
+                    self.chatDisplayNode.setupSendActionOnViewUpdate(resetContextResultUI, nil)
+                }
             }
         }
         

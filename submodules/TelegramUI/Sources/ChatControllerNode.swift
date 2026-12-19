@@ -5201,9 +5201,16 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                 isScheduledMessages = true
             }
             
-            let ghostBaseRuntimeScheduledSend = JerkgramScheduledSendPolicy.delaysSend(enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false, explicitScheduleTime: scheduleTime, inScheduledMessages: isScheduledMessages, target: self.controller?.jerkgramScheduledSendTarget() ?? .ordinary)
+            let wgIsDelayedSend = WGOutgoingHooks.willDelaySend(
+                accountPeerId: self.context.account.peerId,
+                peerId: peerId,
+                peer: effectivePresentationInterfaceState.renderedPeer?.peer,
+                explicitScheduleTime: scheduleTime,
+                inScheduledMessages: isScheduledMessages,
+                isPaid: effectivePresentationInterfaceState.sendPaidMessageStars != nil
+            )
 
-            if let _ = effectivePresentationInterfaceState.slowmodeState, !isScheduledMessages && scheduleTime == nil && !ghostBaseRuntimeScheduledSend {
+            if let _ = effectivePresentationInterfaceState.slowmodeState, !isScheduledMessages && scheduleTime == nil && !wgIsDelayedSend {
                 if let rect = self.frameForInputActionButton() {
                     self.interfaceInteraction?.displaySlowmodeTooltip(self.view, rect)
                 }
@@ -5566,7 +5573,7 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                         messages[messages.count - 1] = messages[messages.count - 1].withUpdatedCorrelationId(correlationId)
                         
                         var replyPanel: ChatInputAccessoryPanelView?
-                        if !ghostBaseRuntimeScheduledSend && self.shouldAnimateMessageTransition, let inputPanelNode = self.inputPanelNode as? ChatTextInputPanelNode, let textInput = inputPanelNode.makeSnapshotForTransition() {
+                        if !wgIsDelayedSend && scheduleTime == nil && self.shouldAnimateMessageTransition, let inputPanelNode = self.inputPanelNode as? ChatTextInputPanelNode, let textInput = inputPanelNode.makeSnapshotForTransition() {
                             replyPanel = inputPanelNode.accessoryPanelView
                             
                             usedCorrelationId = correlationId
@@ -5581,36 +5588,38 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
                         }
                     }
                     
-                    self.setupSendActionOnViewUpdate({ [weak self] in
-                        guard let self, let textInputPanelNode = self.inputPanelNode as? ChatTextInputPanelNode else {
-                            return
-                        }
-                        self.collapseInput()
-                        
-                        self.ignoreUpdateHeight = true
-                        textInputPanelNode.text = ""
-                        self.requestUpdateChatInterfaceState(.immediate, overrideThreadId == nil, { state in
-                            var state = state
-                            state = state.withUpdatedReplyMessageSubject(nil)
-                            state = state.withUpdatedSendMessageEffect(nil)
-                            
-                            if state.postSuggestionState != nil {
-                                state = state.withUpdatedPostSuggestionState(nil)
-                                state = state.withUpdatedEditMessage(nil)
+                    if !wgIsDelayedSend {
+                        self.setupSendActionOnViewUpdate({ [weak self] in
+                            guard let self, let textInputPanelNode = self.inputPanelNode as? ChatTextInputPanelNode else {
+                                return
                             }
+                            self.collapseInput()
                             
-                            state = state.withUpdatedForwardMessageIds(nil)
-                            state = state.withUpdatedForwardOptionsState(nil)
-                            state = state.withUpdatedComposeDisableUrlPreviews([])
-                            return state
-                        })
-                        self.ignoreUpdateHeight = false
-                    }, usedCorrelationId)
+                            self.ignoreUpdateHeight = true
+                            textInputPanelNode.text = ""
+                            self.requestUpdateChatInterfaceState(.immediate, overrideThreadId == nil, { state in
+                                var state = state
+                                state = state.withUpdatedReplyMessageSubject(nil)
+                                state = state.withUpdatedSendMessageEffect(nil)
+                                
+                                if state.postSuggestionState != nil {
+                                    state = state.withUpdatedPostSuggestionState(nil)
+                                    state = state.withUpdatedEditMessage(nil)
+                                }
+                                
+                                state = state.withUpdatedForwardMessageIds(nil)
+                                state = state.withUpdatedForwardOptionsState(nil)
+                                state = state.withUpdatedComposeDisableUrlPreviews([])
+                                return state
+                            })
+                            self.ignoreUpdateHeight = false
+                        }, usedCorrelationId)
+                    }
                     completion()
                     
                     JerkgramPerformanceDiagnostics.shared.measureOperation(.sendEnqueue) { self.sendMessages(messages, silentPosting, scheduleTime, repeatPeriod, messages.count > 1, postpone) }
 
-                    if ghostBaseRuntimeScheduledSend {
+                    if wgIsDelayedSend {
                         self.collapseInput()
 
                         self.ignoreUpdateHeight = true

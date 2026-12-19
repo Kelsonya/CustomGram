@@ -584,9 +584,6 @@ private func jerkgramPersistChangedSettings(
             runtimeChangedKeys.insert(key)
             value.write(to: defaults, key: key)
         }
-        if key == GhostBaseKey.scheduledSend {
-            value.write(to: UserDefaults(suiteName: "group.com.jerkgram.ios") ?? defaults, key: key)
-        }
     }
     // A committed snapshot is immediately ready for the next page. All 49
     // compatibility values are committed before publication/account handoff;
@@ -2062,8 +2059,7 @@ private func ghostBaseSettingsEntries(
             .toggle(0, 5, GhostBaseKey.stickerActivity, strings.choosingSticker, state.stickerActivity),
             .toggle(0, 6, GhostBaseKey.gameActivity, strings.gameActivity, state.gameActivity),
             .toggle(0, 7, GhostBaseKey.emojiActivity, strings.choosingEmoji, state.emojiActivity),
-            .toggle(0, 8, GhostBaseKey.presence, strings.hideOnline, state.presence),
-            .toggle(0, 9, GhostBaseKey.scheduledSend, strings.scheduledSend, state.scheduledSend)
+            .toggle(0, 8, GhostBaseKey.presence, strings.hideOnline, state.presence)
         ]
     }
 
@@ -2196,7 +2192,6 @@ private func ghostBaseSettingsEntries(
     entries.append(.toggle(ghost, 6, GhostBaseKey.gameActivity, "Hide Game Activity", state.gameActivity))
     entries.append(.toggle(ghost, 7, GhostBaseKey.emojiActivity, "Hide Emoji Activity", state.emojiActivity))
     entries.append(.toggle(ghost, 8, GhostBaseKey.presence, "Hide Online", state.presence))
-    entries.append(.toggle(ghost, 9, GhostBaseKey.scheduledSend, strings.scheduledSend, state.scheduledSend))
 
     entries.append(.header(protected, strings.protectedContent))
     entries.append(.toggle(protected, 1, GhostBaseKey.protectedEnabled, "Protected Content Bypass", state.protectedEnabled))

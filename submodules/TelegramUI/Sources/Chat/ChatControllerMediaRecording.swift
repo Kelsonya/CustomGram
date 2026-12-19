@@ -181,6 +181,12 @@ extension ChatControllerImpl {
                     viewOnceAvailable: viewOnceAvailable,
                     inputPanelFrame: (currentInputPanelFrame, self.chatDisplayNode.inputNode != nil),
                     chatNode: self.chatDisplayNode.historyNode,
+                    delaysSend: { [weak self] isViewOnce in
+                        guard let self else {
+                            return false
+                        }
+                        return self.wgWillDelaySend(isSelfDestructing: isViewOnce)
+                    },
                     completion: { [weak self] message, silentPosting, scheduleTime, repeatPeriod in
                         guard let self, let videoController = self.videoRecorderValue else {
                             return
@@ -205,9 +211,9 @@ extension ChatControllerImpl {
                         }
                         
                         var usedCorrelationId = false
-                        let ghostBaseRuntimeScheduledSend = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false) && scheduleTime == nil
+                        let wgIsDelayedSend = self.wgWillDelaySend(explicitScheduleTime: scheduleTime, attributes: [message.attributes])
 
-                        if !ghostBaseRuntimeScheduledSend, scheduleTime == nil, shouldAnimateMessageTransition, let extractedView = videoController.extractVideoSnapshot() {
+                        if !wgIsDelayedSend, scheduleTime == nil, shouldAnimateMessageTransition, let extractedView = videoController.extractVideoSnapshot() {
                             usedCorrelationId = true
                             self.chatDisplayNode.messageTransitionNode.add(correlationId: correlationId, source:  .videoMessage(ChatMessageTransitionNodeImpl.Source.VideoMessage(view: extractedView)), initiated: { [weak videoController, weak self] in
                                 videoController?.hideVideoSnapshot()
@@ -220,7 +226,7 @@ extension ChatControllerImpl {
                             self.videoRecorder.set(.single(nil))
                         }
                         
-                        self.chatDisplayNode.setupSendActionOnViewUpdate({ [weak self] in
+                        let finishVideoSendUI: () -> Void = { [weak self] in
                             if let self {
                                 self.chatDisplayNode.collapseInput()
                                 
@@ -228,13 +234,19 @@ extension ChatControllerImpl {
                                     $0.updatedInterfaceState { $0.withUpdatedReplyMessageSubject(nil).withUpdatedSendMessageEffect(nil).withUpdatedMediaDraftState(nil).withUpdatedPostSuggestionState(nil) }
                                 })
                             }
-                        }, usedCorrelationId ? correlationId : nil)
+                        }
+                        if !wgIsDelayedSend && scheduleTime == nil {
+                            self.chatDisplayNode.setupSendActionOnViewUpdate(finishVideoSendUI, usedCorrelationId ? correlationId : nil)
+                        }
                         
                         let messages = [message]
                         let effectiveSilentPosting = silentPosting ?? self.presentationInterfaceState.interfaceState.silentPosting
                         let transformedMessages = self.transformEnqueueMessages(messages, silentPosting: effectiveSilentPosting, scheduleTime: scheduleTime, repeatPeriod: repeatPeriod)
                         
                         self.sendMessages(transformedMessages)
+                        if wgIsDelayedSend || scheduleTime != nil {
+                            finishVideoSendUI()
+                        }
                     }
                 )
                 controller.onResume = { [weak self] in
@@ -260,26 +272,10 @@ extension ChatControllerImpl {
         }
         
         var sendImmediately = false
-        var ghostBaseSendImmediatelyViewOnce = false
 
         if let _ = self.presentationInterfaceState.sendPaidMessageStars, case .send = action {
             updatedAction = .preview
             sendImmediately = true
-        }
-
-        let ghostBaseScheduledVoiceDirectSendEnabled = JerkgramScheduledSendPolicy.delaysSend(
-            enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false,
-            explicitScheduleTime: nil,
-            inScheduledMessages: isScheduledMessages,
-            target: self.jerkgramScheduledSendTarget()
-        )
-
-        if ghostBaseScheduledVoiceDirectSendEnabled,
-           !isScheduledMessages,
-           case let .send(viewOnce) = action {
-            updatedAction = .preview
-            sendImmediately = true
-            ghostBaseSendImmediatelyViewOnce = viewOnce
         }
         
         if let audioRecorderValue = self.audioRecorderValue {
@@ -355,7 +351,7 @@ extension ChatControllerImpl {
                                     if sendImmediately {
                                         strongSelf.interfaceInteraction?.sendRecordedMedia(
                                             false,
-                                            ghostBaseSendImmediatelyViewOnce
+                                            false
                                         )
                                     }
                                 }
@@ -388,6 +384,11 @@ extension ChatControllerImpl {
                                 shouldAnimateMessageTransition = false
                             }
                             
+                            let wgIsDelayedVoiceSend = strongSelf.wgWillDelaySend(isSelfDestructing: viewOnce)
+                            if wgIsDelayedVoiceSend {
+                                shouldAnimateMessageTransition = false
+                            }
+                            
                             if shouldAnimateMessageTransition, let textInputPanelNode = strongSelf.chatDisplayNode.textInputPanelNode, let micButton = textInputPanelNode.micButton {
                                 usedCorrelationId = true
                                 strongSelf.chatDisplayNode.messageTransitionNode.add(correlationId: correlationId, source: .audioMicInput(ChatMessageTransitionNodeImpl.Source.AudioMicInput(micButton: micButton)), initiated: {
@@ -400,7 +401,7 @@ extension ChatControllerImpl {
                                 strongSelf.audioRecorder.set(.single(nil))
                             }
                             
-                            strongSelf.chatDisplayNode.setupSendActionOnViewUpdate({
+                            let finishVoiceSendUI: () -> Void = {
                                 if let strongSelf = self {
                                     strongSelf.chatDisplayNode.collapseInput()
                                     
@@ -408,7 +409,10 @@ extension ChatControllerImpl {
                                         $0.updatedInterfaceState { $0.withUpdatedReplyMessageSubject(nil).withUpdatedSendMessageEffect(nil).withUpdatedPostSuggestionState(nil) }
                                     })
                                 }
-                            }, usedCorrelationId ? correlationId : nil)
+                            }
+                            if !wgIsDelayedVoiceSend {
+                                strongSelf.chatDisplayNode.setupSendActionOnViewUpdate(finishVoiceSendUI, usedCorrelationId ? correlationId : nil)
+                            }
                             
                             var attributes: [EngineMessage.Attribute] = []
                             if viewOnce {
@@ -416,6 +420,9 @@ extension ChatControllerImpl {
                             }
                             
                             strongSelf.sendMessages([.message(text: "", attributes: attributes, inlineStickers: [:], mediaReference: .standalone(media: TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: randomId), partialReference: nil, resource: resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "audio/ogg", size: Int64(data.compressedData.count), attributes: [.Audio(isVoice: true, duration: Int(data.duration), title: nil, performer: nil, waveform: waveformBuffer)], alternativeRepresentations: [])), threadId: strongSelf.chatLocation.threadId, replyToMessageId: strongSelf.presentationInterfaceState.interfaceState.replyMessageSubject?.subjectModel, replyToStoryId: nil, localGroupingKey: nil, correlationId: correlationId, bubbleUpEmojiOrStickersets: [])])
+                            if wgIsDelayedVoiceSend {
+                                finishVoiceSendUI()
+                            }
                             
                             strongSelf.recorderFeedback?.tap()
                             strongSelf.recorderFeedback = nil
@@ -724,14 +731,15 @@ extension ChatControllerImpl {
                 isScheduledMessages = true
             }
             
-            if let _ = self.presentationInterfaceState.slowmodeState, !isScheduledMessages {
+            let wgIsDelayedAudioSend = self.wgWillDelaySend(explicitScheduleTime: scheduleTime, isSelfDestructing: viewOnce)
+            if let _ = self.presentationInterfaceState.slowmodeState, !isScheduledMessages && scheduleTime == nil && !wgIsDelayedAudioSend {
                 if let rect = self.chatDisplayNode.frameForInputActionButton() {
                     self.interfaceInteraction?.displaySlowmodeTooltip(self.chatDisplayNode.view, rect)
                 }
                 return
             }
             
-            self.chatDisplayNode.setupSendActionOnViewUpdate({ [weak self] in
+            let finishAudioDraftSendUI: () -> Void = { [weak self] in
                 if let strongSelf = self {
                     strongSelf.chatDisplayNode.collapseInput()
                     
@@ -741,7 +749,10 @@ extension ChatControllerImpl {
 
                     strongSelf.updateDownButtonVisibility()
                 }
-            }, nil)
+            }
+            if !wgIsDelayedAudioSend && scheduleTime == nil {
+                self.chatDisplayNode.setupSendActionOnViewUpdate(finishAudioDraftSendUI, nil)
+            }
             
             var attributes: [EngineMessage.Attribute] = []
             if viewOnce {
@@ -771,20 +782,10 @@ extension ChatControllerImpl {
             
             let effectiveSilentPosting = silentPosting ?? self.presentationInterfaceState.interfaceState.silentPosting
 
-            let ghostBaseEffectiveScheduleTime: Int32? = JerkgramScheduledSendPolicy.scheduleTime(
-                enabled: (JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false,
-                explicitScheduleTime: scheduleTime,
-                hasExistingSchedule: false,
-                isSelfDestructing: attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute }),
-                inScheduledMessages: isScheduledMessages,
-                target: self.jerkgramScheduledSendTarget(),
-                now: Int32(Date().timeIntervalSince1970)
-            )
-
             let transformedMessages = self.transformEnqueueMessages(
                 messages,
                 silentPosting: effectiveSilentPosting,
-                scheduleTime: ghostBaseEffectiveScheduleTime,
+                scheduleTime: scheduleTime,
                 repeatPeriod: repeatPeriod,
                 postpone: postpone
             )
@@ -804,6 +805,9 @@ extension ChatControllerImpl {
                 }
 
             })
+            if wgIsDelayedAudioSend || scheduleTime != nil {
+                finishAudioDraftSendUI()
+            }
 
             
             donateSendMessageIntent(account: self.context.account, sharedContext: self.context.sharedContext, intentContext: .chat, peerIds: [peerId])

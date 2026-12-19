@@ -3076,10 +3076,6 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
         component.controller()?.present(controller, in: .window(.root))
     }
 
-    private func ghostBaseStoryEffectiveScheduleTime(_ scheduleTime: Int32?) -> Int32? {
-        return (((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false) && scheduleTime == nil) ? Int32(Date().timeIntervalSince1970) + 12 : scheduleTime
-    }
-
     private func transformEnqueueMessages(view: StoryItemSetContainerComponent.View, messages: [EnqueueMessage], silentPosting: Bool, scheduleTime: Int32? = nil) -> [EnqueueMessage] {
         var focusedStoryId: EngineStoryId?
         if let component = view.component, let peerId = component.slice.item.peerId {
@@ -3131,12 +3127,18 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
             return
         }
 
-        let ghostBaseEffectiveScheduleTime = self.ghostBaseStoryEffectiveScheduleTime(scheduleTime)
-        let _ = (enqueueMessages(account: component.context.account, peerId: peer.id, messages: self.transformEnqueueMessages(view: view, messages: messages, silentPosting: silentPosting, scheduleTime: ghostBaseEffectiveScheduleTime))
+        let wgIsDelayedSend = WGOutgoingHooks.willDelaySend(
+            accountPeerId: component.context.account.peerId,
+            enginePeer: peer,
+            explicitScheduleTime: scheduleTime,
+            isPaid: component.slice.additionalPeerData.sendPaidMessageStars != nil,
+            attributes: messages.map { $0.attributes }
+        )
+        let _ = (enqueueMessages(account: component.context.account, peerId: peer.id, messages: self.transformEnqueueMessages(view: view, messages: messages, silentPosting: silentPosting, scheduleTime: scheduleTime))
         |> deliverOnMainQueue).start(next: { [weak self, weak view] messageIds in
             Queue.mainQueue().after(0.3) {
                 if let view {
-                    self?.presentMessageSentTooltip(view: view, peer: peer, messageId: messageIds.first.flatMap { $0 }, isScheduled: ghostBaseEffectiveScheduleTime != nil)
+                    self?.presentMessageSentTooltip(view: view, peer: peer, messageId: messageIds.first.flatMap { $0 }, isScheduled: scheduleTime != nil || wgIsDelayedSend)
                 }
             }
         })
@@ -3166,8 +3168,19 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
 
                 var skipAddingTransitions = false
 
-                let ghostBaseRuntimeScheduledSend = ((JerkgramHotSettings.object(forKey: "jerkgram.GhostMode.ScheduledSend") as? Bool) ?? false) && scheduleTime == nil
-                if ghostBaseRuntimeScheduledSend {
+                let wgIsDelayedSend: Bool
+                if let component = view.component {
+                    wgIsDelayedSend = WGOutgoingHooks.willDelaySend(
+                        accountPeerId: component.context.account.peerId,
+                        enginePeer: peer,
+                        explicitScheduleTime: scheduleTime,
+                        isPaid: component.slice.additionalPeerData.sendPaidMessageStars != nil,
+                        attributes: items.map { $0.message.attributes }
+                    )
+                } else {
+                    wgIsDelayedSend = false
+                }
+                if wgIsDelayedSend {
                     skipAddingTransitions = true
                 }
 
@@ -3183,7 +3196,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
 
                     if let uniqueId = item.uniqueId, !item.isFile && !skipAddingTransitions {
                         let correlationId: Int64
-                        var addTransition = scheduleTime == nil && !ghostBaseRuntimeScheduledSend
+                        var addTransition = scheduleTime == nil && !wgIsDelayedSend
                         if let groupingKey = message.groupingKey {
                             if let existing = groupedCorrelationIds[groupingKey] {
                                 correlationId = existing

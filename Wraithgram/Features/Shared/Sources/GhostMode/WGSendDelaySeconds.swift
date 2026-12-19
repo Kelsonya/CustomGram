@@ -29,3 +29,22 @@ public enum WGSendDelaySeconds {
         return WGSendDelaySeconds.clamped(larger)
     }
 }
+
+/// Pure Foundation decision for the unified send delay, host-tested in `WGFeaturesSharedTests`.
+public enum WGSendDelayDecision {
+    public static func scheduleTime(
+        enabled: Bool,
+        isAccountPeer: Bool,
+        isSecretChat: Bool,
+        isBot: Bool,
+        mustSendImmediately: Bool,
+        delaySeconds: Double,
+        serverTime: Double
+    ) -> Int32? {
+        if !enabled || mustSendImmediately || isAccountPeer || isSecretChat || isBot {
+            return nil
+        }
+        let delay = WGSendDelaySeconds.clamped(delaySeconds)
+        return Int32(serverTime + delay)
+    }
+}

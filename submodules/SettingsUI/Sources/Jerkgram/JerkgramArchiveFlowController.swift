@@ -292,7 +292,6 @@ private func jerkgramProjectImportedSettingsToActiveDefaults(_ snapshot: Jerkgra
     // Archive v2 originally used Jerkgram-prefixed portable names while a few
     // Project both spellings for the three synchronous side-effect settings.
     let legacyRuntimeKeys: [String: String] = [
-        "jerkgram.GhostMode.ScheduledSend": "GhostBase.GhostMode.ScheduledSend",
         "jerkgram.ProtectedContent.Enabled": "GhostBase.ProtectedContent.Enabled",
         "jerkgram.ProtectedContent.OneTimeSave": "GhostBase.ProtectedContent.OneTimeSave",
     ]
@@ -303,6 +302,7 @@ private func jerkgramProjectImportedSettingsToActiveDefaults(_ snapshot: Jerkgra
     snapshot.toggles.forEach { values[$0.key] = $0.value }
     snapshot.stringValues.forEach { values[$0.key] = $0.value }
     snapshot.integerValues.forEach { values[$0.key] = $0.value }
+    values.removeValue(forKey: "jerkgram.GhostMode.ScheduledSend")
     for (key, value) in values {
         if JerkgramSettingsProjection.writeIfChanged(value, defaults: defaults, key: key) {
             JerkgramWave1Instrumentation.add("projectionWrites")
@@ -313,13 +313,6 @@ private func jerkgramProjectImportedSettingsToActiveDefaults(_ snapshot: Jerkgra
             if defaults.object(forKey: legacyKey) as? Bool != value {
                 defaults.set(value, forKey: legacyKey)
                 JerkgramWave1Instrumentation.add("projectionWrites")
-            }
-            if legacyKey == "GhostBase.GhostMode.ScheduledSend" {
-                let shared = UserDefaults(suiteName: "group.com.jerkgram.ios") ?? defaults
-                if shared.object(forKey: legacyKey) as? Bool != value {
-                    shared.set(value, forKey: legacyKey)
-                    JerkgramWave1Instrumentation.add("projectionWrites")
-                }
             }
         }
     }

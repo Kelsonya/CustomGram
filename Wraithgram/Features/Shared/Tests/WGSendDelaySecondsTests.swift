@@ -27,4 +27,89 @@ final class WGSendDelaySecondsTests: XCTestCase {
         XCTAssertEqual(WGSendDelaySeconds.clamped(.nan), WGSendDelaySeconds.defaultValue)
         XCTAssertEqual(WGSendDelaySeconds.clamped(61.0), 61.0)
     }
+
+    func testUnifiedDecisionDelaysOnlyOrdinaryChatsWhenEnabled() {
+        let now = 1_800_000_000.0
+        XCTAssertEqual(
+            WGSendDelayDecision.scheduleTime(
+                enabled: true,
+                isAccountPeer: false,
+                isSecretChat: false,
+                isBot: false,
+                mustSendImmediately: false,
+                delaySeconds: 15.0,
+                serverTime: now
+            ),
+            1_800_000_015
+        )
+        // Below 12 s is clamped to the safe server-schedule margin.
+        XCTAssertEqual(
+            WGSendDelayDecision.scheduleTime(
+                enabled: true,
+                isAccountPeer: false,
+                isSecretChat: false,
+                isBot: false,
+                mustSendImmediately: false,
+                delaySeconds: 5.0,
+                serverTime: now
+            ),
+            1_800_000_012
+        )
+        XCTAssertNil(
+            WGSendDelayDecision.scheduleTime(
+                enabled: false,
+                isAccountPeer: false,
+                isSecretChat: false,
+                isBot: false,
+                mustSendImmediately: false,
+                delaySeconds: 20.0,
+                serverTime: now
+            )
+        )
+        // Saved Messages, secret chats, bots and immediate-only attributes (explicit schedule, paid, TTL) send at once.
+        XCTAssertNil(
+            WGSendDelayDecision.scheduleTime(
+                enabled: true,
+                isAccountPeer: true,
+                isSecretChat: false,
+                isBot: false,
+                mustSendImmediately: false,
+                delaySeconds: 20.0,
+                serverTime: now
+            )
+        )
+        XCTAssertNil(
+            WGSendDelayDecision.scheduleTime(
+                enabled: true,
+                isAccountPeer: false,
+                isSecretChat: true,
+                isBot: false,
+                mustSendImmediately: false,
+                delaySeconds: 20.0,
+                serverTime: now
+            )
+        )
+        XCTAssertNil(
+            WGSendDelayDecision.scheduleTime(
+                enabled: true,
+                isAccountPeer: false,
+                isSecretChat: false,
+                isBot: true,
+                mustSendImmediately: false,
+                delaySeconds: 20.0,
+                serverTime: now
+            )
+        )
+        XCTAssertNil(
+            WGSendDelayDecision.scheduleTime(
+                enabled: true,
+                isAccountPeer: false,
+                isSecretChat: false,
+                isBot: false,
+                mustSendImmediately: true,
+                delaySeconds: 20.0,
+                serverTime: now
+            )
+        )
+    }
 }

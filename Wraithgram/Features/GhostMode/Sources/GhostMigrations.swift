@@ -129,6 +129,24 @@ enum WGGhostMigrations {
         WGMigrations.registerAccount(id: "ghostMode.stealth.removed.v1") { _, account in
             WGRetiredSettings.remove(keys: ["ghostMode.stealthStartedAt", "ghostMode.stealthMinutes"], account: account)
         }
+
+        // CustomGram unified send delay: retire Jerkgram's separate +12 s `jerkgram.GhostMode.ScheduledSend`
+        // preference (standard defaults, per-account projection and legacy shared suite) so only
+        // `WGGhostSettings.sendDelayEnabled` controls delayed sending.
+        WGMigrations.registerGlobal(id: "sendDelay.retireJerkgram.v1") { _ in
+            let standard = UserDefaults.standard
+            for key in Array(standard.dictionaryRepresentation().keys) {
+                if key == "jerkgram.GhostMode.ScheduledSend"
+                    || key == "GhostBase.GhostMode.ScheduledSend"
+                    || key.hasSuffix(".setting.jerkgram.GhostMode.ScheduledSend") {
+                    standard.removeObject(forKey: key)
+                }
+            }
+            if let shared = UserDefaults(suiteName: "group.com.jerkgram.ios") {
+                shared.removeObject(forKey: "jerkgram.GhostMode.ScheduledSend")
+                shared.removeObject(forKey: "GhostBase.GhostMode.ScheduledSend")
+            }
+        }
     }
 
     private static let legacyMiscMasterLock = NSLock()
