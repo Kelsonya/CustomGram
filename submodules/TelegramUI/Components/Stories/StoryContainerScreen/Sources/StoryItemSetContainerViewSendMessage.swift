@@ -879,19 +879,24 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                     case let .text(text):
                         if !text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             let entities = generateChatInputTextEntities(text)
-                            let ghostBaseEffectiveScheduleTime = self.ghostBaseStoryEffectiveScheduleTime(scheduleTime)
+                            let wgIsDelayedSend = WGOutgoingHooks.willDelaySend(
+                                accountPeerId: component.context.account.peerId,
+                                enginePeer: peer,
+                                explicitScheduleTime: scheduleTime,
+                                isPaid: component.slice.additionalPeerData.sendPaidMessageStars != nil
+                            )
                             let _ = (component.context.engine.messages.enqueueOutgoingMessage(
                                 to: peerId,
                                 replyTo: nil,
                                 storyId: focusedStoryId,
                                 content: .text(text.string, entities),
                                 silentPosting: silentPosting,
-                                scheduleTime: ghostBaseEffectiveScheduleTime,
+                                scheduleTime: scheduleTime,
                                 sendPaidMessageStars: component.slice.additionalPeerData.sendPaidMessageStars
                             ) |> deliverOnMainQueue).start(next: { [weak self, weak view] messageIds in
                                 Queue.mainQueue().after(0.3) {
                                     if let self, let view {
-                                        self.presentMessageSentTooltip(view: view, peer: peer, messageId: messageIds.first.flatMap { $0 }, isScheduled: ghostBaseEffectiveScheduleTime != nil)
+                                        self.presentMessageSentTooltip(view: view, peer: peer, messageId: messageIds.first.flatMap { $0 }, isScheduled: scheduleTime != nil || wgIsDelayedSend)
                                     }
                                 }
                             })
@@ -951,19 +956,23 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                 guard let self, let view else {
                     return
                 }
-                let ghostBaseEffectiveScheduleTime = self.ghostBaseStoryEffectiveScheduleTime(nil)
+                let wgIsDelayedSend = WGOutgoingHooks.willDelaySend(
+                    accountPeerId: component.context.account.peerId,
+                    enginePeer: peer,
+                    isPaid: component.slice.additionalPeerData.sendPaidMessageStars != nil
+                )
                 let _ = (component.context.engine.messages.enqueueOutgoingMessage(
                     to: peerId,
                     replyTo: nil,
                     storyId: focusedStoryId,
                     content: .file(fileReference),
                     silentPosting: false,
-                    scheduleTime: ghostBaseEffectiveScheduleTime,
+                    scheduleTime: nil,
                     sendPaidMessageStars: component.slice.additionalPeerData.sendPaidMessageStars
                 ) |> deliverOnMainQueue).start(next: { [weak self, weak view] messageIds in
                     Queue.mainQueue().after(0.3) {
                         if let self, let view {
-                            self.presentMessageSentTooltip(view: view, peer: peer, messageId: messageIds.first.flatMap { $0 })
+                            self.presentMessageSentTooltip(view: view, peer: peer, messageId: messageIds.first.flatMap { $0 }, isScheduled: wgIsDelayedSend)
                         }
                     }
                 })
@@ -1014,7 +1023,11 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
             guard let self, let view else {
                 return
             }
-            let ghostBaseEffectiveScheduleTime = self.ghostBaseStoryEffectiveScheduleTime(nil)
+            let wgIsDelayedSend = WGOutgoingHooks.willDelaySend(
+                accountPeerId: component.context.account.peerId,
+                enginePeer: peer,
+                isPaid: component.slice.additionalPeerData.sendPaidMessageStars != nil
+            )
             if component.context.engine.messages.enqueueOutgoingMessageWithChatContextResult(
                 to: peerId,
                 threadId: nil,
@@ -1024,12 +1037,12 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                 replyToStoryId: focusedStoryId,
                 hideVia: true,
                 silentPosting: false,
-                scheduleTime: ghostBaseEffectiveScheduleTime,
+                scheduleTime: nil,
                 sendPaidMessageStars: component.slice.additionalPeerData.sendPaidMessageStars,
                 postpone: false
             ) {
                 Queue.mainQueue().after(0.3) {
-                    self.presentMessageSentTooltip(view: view, peer: peer, messageId: nil, isScheduled: ghostBaseEffectiveScheduleTime != nil)
+                    self.presentMessageSentTooltip(view: view, peer: peer, messageId: nil, isScheduled: wgIsDelayedSend)
                 }
             }
 
@@ -2713,7 +2726,6 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
             guard let self, let view, let component = view.component else {
                 return
             }
-            let ghostBaseEffectiveScheduleTime = self.ghostBaseStoryEffectiveScheduleTime(scheduleTime)
             if component.context.engine.messages.enqueueOutgoingMessageWithChatContextResult(
                 to: peer.id,
                 threadId: nil,
@@ -2723,7 +2735,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                 replyToStoryId: storyId,
                 hideVia: hideVia,
                 silentPosting: silentPosting,
-                scheduleTime: ghostBaseEffectiveScheduleTime,
+                scheduleTime: scheduleTime,
                 sendPaidMessageStars: component.slice.additionalPeerData.sendPaidMessageStars,
                 postpone: false
             ) {

@@ -83,6 +83,7 @@ class UnifiedSendDelayWiringTests(unittest.TestCase):
         self.assertIn("self.delaysSend(self.cameraState.isViewOnceEnabled)", camera)
 
         stories = read("submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerViewSendMessage.swift")
+        self.assertNotIn("ghostBaseStoryEffectiveScheduleTime", stories)
         self.assertIn("WGOutgoingHooks.willDelaySend(", stories)
         self.assertIn("isScheduled: scheduleTime != nil || wgIsDelayedSend", stories)
 
