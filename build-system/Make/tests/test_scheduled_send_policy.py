@@ -71,6 +71,10 @@ class UnifiedSendDelayWiringTests(unittest.TestCase):
 
         node = read("submodules/TelegramUI/Sources/ChatControllerNode.swift")
         self.assertIn("let wgIsDelayedSend = WGOutgoingHooks.willDelaySend(", node)
+        self.assertLess(
+            node.index("let peerId = effectivePresentationInterfaceState.chatLocation.peerId"),
+            node.index("let wgIsDelayedSend = WGOutgoingHooks.willDelaySend("),
+        )
         self.assertIn("if !wgIsDelayedSend {", node)
         self.assertIn("if wgIsDelayedSend {", node)
 
