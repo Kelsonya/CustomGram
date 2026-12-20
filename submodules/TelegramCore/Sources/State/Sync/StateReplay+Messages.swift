@@ -364,15 +364,19 @@ extension ReplayContext {
     }
     
     func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
-        _internal_removeLocalSavedTagsGlobalIds(transaction: transaction, ids: ids)
+        // WRAITH: features may keep deleted messages in storage (WGUpdateHooks.messagesWillBeDeleted)
+        let wgIdsToDelete = wgGlobalMessageIdsToDelete(ids, source: .remoteUpdate, transaction: transaction, accountPeerId: accountPeerId)
         let ghostBaseMessageIds = transaction.messageIdsForGlobalIds(ids)
-        let ghostBaseSaveDeleted = ghostBaseMessageIds.allSatisfy { id in
+        let ghostBaseSaveDeleted = !ghostBaseMessageIds.isEmpty && ghostBaseMessageIds.allSatisfy { id in
             JerkgramRetentionRuntime.shouldCapture(
                 accountPeerId: accountPeerId.toInt64(),
                 chatPeerId: id.peerId.toInt64(),
                 isSecretChat: id.peerId.namespace == Namespaces.Peer.SecretChat,
                 legacyToggleKey: "jerkgram.Messages.SaveDeleted"
             )
+        }
+        if !ghostBaseSaveDeleted && !wgIdsToDelete.isEmpty {
+            _internal_removeLocalSavedTagsGlobalIds(transaction: transaction, ids: wgIdsToDelete)
         }
 
         if ghostBaseSaveDeleted {
@@ -458,38 +462,44 @@ extension ReplayContext {
                 "global-delete preserved=\(ghostBaseMessageIds.count)"
             )
         } else {
-            var resourceIds: [MediaResourceId] = []
-            transaction.deleteMessagesWithGlobalIds(
-                ids,
-                forEachMedia: { media in
-                    addMessageMediaResourceIdsToRemove(
-                        media: media,
-                        resourceIds: &resourceIds
-                    )
+            if !wgIdsToDelete.isEmpty {
+                var resourceIds: [MediaResourceId] = []
+                transaction.deleteMessagesWithGlobalIds(
+                    wgIdsToDelete,
+                    forEachMedia: { media in
+                        addMessageMediaResourceIdsToRemove(
+                            media: media,
+                            resourceIds: &resourceIds
+                        )
+                    }
+                )
+                if !resourceIds.isEmpty {
+                    let _ = mediaBox.removeCachedResources(
+                        Array(Set(resourceIds)),
+                        force: true
+                    ).start()
                 }
-            )
-            if !resourceIds.isEmpty {
-                let _ = mediaBox.removeCachedResources(
-                    Array(Set(resourceIds)),
-                    force: true
-                ).start()
             }
             GhostBaseRuntimeDiagnosticsV11G.record(
-                "global-delete removed=\(ids.count)"
+                "global-delete removed=\(wgIdsToDelete.count)"
             )
         }
         deletedMessageIds.append(contentsOf: ids.map { .global($0) })
     }
     
     func applyDeleteMessages(_ ids: [MessageId]) {
-        _internal_removeLocalSavedTagsMessages(transaction: transaction, ids: ids)
-        let ghostBaseSaveDeleted = ids.allSatisfy { id in
+        // WRAITH: features may keep deleted channel/group messages in storage (WGUpdateHooks.messagesWillBeDeleted)
+        let wgIdsToDelete = wgMessageIdsToDelete(ids, source: .remoteUpdate, transaction: transaction, accountPeerId: accountPeerId)
+        let ghostBaseSaveDeleted = !ids.isEmpty && ids.allSatisfy { id in
             JerkgramRetentionRuntime.shouldCapture(
                 accountPeerId: accountPeerId.toInt64(),
                 chatPeerId: id.peerId.toInt64(),
                 isSecretChat: id.peerId.namespace == Namespaces.Peer.SecretChat,
                 legacyToggleKey: "jerkgram.Messages.SaveDeleted"
             )
+        }
+        if !ghostBaseSaveDeleted && !wgIdsToDelete.isEmpty {
+            _internal_removeLocalSavedTagsMessages(transaction: transaction, ids: wgIdsToDelete)
         }
 
         if ghostBaseSaveDeleted {
@@ -577,24 +587,26 @@ extension ReplayContext {
                 "local-delete preserved=\(ids.count)"
             )
         } else {
-            _internal_deleteMessages(
-                transaction: transaction,
-                mediaBox: mediaBox,
-                ids: ids,
-                localSavedTagsAlreadyRemoved: true,
-                manualAddMessageThreadStatsDifference: {
-                    id, add, remove in
-                    self.addMessageThreadStatsDifference(
-                        threadKey: id,
-                        remove: remove,
-                        addedMessagePeer: nil,
-                        addedMessageId: nil,
-                        isOutgoing: false
-                    )
-                }
-            )
+            if !wgIdsToDelete.isEmpty {
+                _internal_deleteMessages(
+                    transaction: transaction,
+                    mediaBox: mediaBox,
+                    ids: wgIdsToDelete,
+                    localSavedTagsAlreadyRemoved: true,
+                    manualAddMessageThreadStatsDifference: {
+                        id, add, remove in
+                        self.addMessageThreadStatsDifference(
+                            threadKey: id,
+                            remove: remove,
+                            addedMessagePeer: nil,
+                            addedMessageId: nil,
+                            isOutgoing: false
+                        )
+                    }
+                )
+            }
             GhostBaseRuntimeDiagnosticsV11G.record(
-                "local-delete removed=\(ids.count)"
+                "local-delete removed=\(wgIdsToDelete.count)"
             )
         }
         deletedMessageIds.append(
@@ -608,7 +620,8 @@ extension ReplayContext {
             updatePeerChatInclusionWithMinTimestamp(transaction: transaction, id: id.peerId, minTimestamp: message.timestamp, forceRootGroupIfNotExists: false)
         }
         var resourceIds: [MediaResourceId] = []
-        transaction.deleteMessagesInRange(peerId: id.peerId, namespace: id.namespace, minId: 1, maxId: id.id, forEachMedia: { media in
+        // WRAITH: features may keep messages of a cleared history (WGUpdateHooks.historyWillBeCleared)
+        wgDeleteMessagesInRange(transaction: transaction, peerId: id.peerId, namespace: id.namespace, minId: 1, maxId: id.id, source: .remoteUpdate, forEachMedia: { media in
             addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
         })
         if !resourceIds.isEmpty {
@@ -707,6 +720,16 @@ extension ReplayContext {
             if let message = locallyRenderedMessage(message: message, peers: peers) {
                 generatedEvent = reactionGeneratedEvent(previousMessage.reactionsAttribute, message.reactionsAttribute, message: message, transaction: transaction)
             }
+
+            // WRAITH: carry over local attributes (bookmarks, kept status) and record edit versions (WGUpdateHooks.messageWillBeEdited)
+            updatedAttributes = wgEditedMessageAttributes(
+                previous: previousMessage,
+                updatedText: mergedMessage.text,
+                updatedMedia: mergedMessage.media,
+                attributes: updatedAttributes,
+                accountPeerId: accountPeerId,
+                transaction: transaction
+            )
 
             return .update(mergedMessage.withUpdatedAttributes(updatedAttributes))
         })

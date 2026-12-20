@@ -85,12 +85,39 @@ jobs:
           json.dump(config, open("build-system/wraithgram-configuration.json", "w"), indent=2)
           PY
 
+      - name: Set up Go for VLESS core
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Wraithgram/Features/Vless/Core/go/go.mod
+          cache-dependency-path: Wraithgram/Features/Vless/Core/go/go.sum
+
+      - name: Build VLESS core framework
+        run: bash Wraithgram/Features/Vless/Core/build-core.sh
+
+      - name: Prefetch Bazel (retry)
+        run: |
+          BAZEL_VERSION="$(python3 -c 'import json; print(json.load(open("versions.json"))["bazel"].split(":")[0])')"
+          BAZEL="build-input/bazel-${BAZEL_VERSION}-darwin-arm64"
+          mkdir -p build-input
+          if [ ! -x "$BAZEL" ]; then
+            curl -fL --retry 8 --retry-all-errors --retry-delay 3 --connect-timeout 15 \
+              -o "$BAZEL" \
+              "https://github.com/bazelbuild/bazel/releases/download/${BAZEL_VERSION}/bazel-${BAZEL_VERSION}-darwin-arm64"
+            chmod +x "$BAZEL"
+          fi
+          "$BAZEL" --version
+
       - name: Build
         env:
           WG_BAZEL_CACHE: ""
           WG_BUILD_LOG: ${{ runner.temp }}/wg-build.log
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: bash build-system/WGBuildResign.sh "$BUILD_NUMBER"
+
+      - name: Verify embedded VLESS core
+        run: |
+          unzip -l build-output/ipa/CustomGram-for-resign.ipa | grep -q 'Frameworks/WGXrayCore.framework/WGXrayCore'
+          bash Wraithgram/Features/Vless/Core/verify-core.sh build-output/ipa/CustomGram-for-resign.ipa
 
       - name: Host unit tests (CustomGram)
         run: |

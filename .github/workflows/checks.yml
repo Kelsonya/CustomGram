@@ -25,5 +25,8 @@ jobs:
       - name: CustomGram build preflight
         run: python3 build-system/WGPreflight.py
 
+      - name: Postbox import and access guard
+        run: python3 build-system/Make/PostboxImportCheck.py
+
       - name: Build-system unit tests
         run: python3 -m unittest discover -s build-system/Make/tests -v

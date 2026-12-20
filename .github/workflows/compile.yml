@@ -64,6 +64,15 @@ jobs:
           json.dump(config, open("build-system/wraithgram-configuration.json", "w"), indent=2)
           PY
 
+      - name: Set up Go for VLESS core
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: Wraithgram/Features/Vless/Core/go/go.mod
+          cache-dependency-path: Wraithgram/Features/Vless/Core/go/go.sum
+
+      - name: Build VLESS core framework (device + simulator)
+        run: bash Wraithgram/Features/Vless/Core/build-core.sh --simulator
+
       - name: Prefetch Bazel (retry)
         run: |
           BAZEL_VERSION="$(python3 -c 'import json; print(json.load(open("versions.json"))["bazel"].split(":")[0])')"

@@ -1540,12 +1540,13 @@ public class Account {
             ghostBasePresenceSignal = self.shouldKeepOnlinePresence.get()
         }
         // WRAITH: features may override the online status (WGPresenceHooks.onlinePresence)
+        let effectiveOnlinePresenceSignal = wgOnlinePresenceSignal(ghostBasePresenceSignal, accountId: id, accountPeerId: peerId)
         self.accountPresenceManager = AccountPresenceManager(
-            shouldKeepOnlinePresence: wgOnlinePresenceSignal(ghostBasePresenceSignal, accountId: id, accountPeerId: peerId),
+            shouldKeepOnlinePresence: effectiveOnlinePresenceSignal,
             network: network
         )
         #if os(iOS)
-        network.isUserOnline.set(ghostBasePresenceSignal)
+        network.isUserOnline.set(effectiveOnlinePresenceSignal)
         #endif
         let _ = (postbox.transaction { transaction -> Void in
             transaction.updatePeerPresencesInternal(presences: [peerId: TelegramUserPresence(status: .present(until: Int32.max - 1), lastActivity: 0)], merge: { _, updated in return updated })
