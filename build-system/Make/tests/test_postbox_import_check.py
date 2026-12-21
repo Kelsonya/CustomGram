@@ -20,6 +20,15 @@ ALLOWLIST = PostboxImportCheck.ALLOWLIST_PATH
 ACCESS = PostboxImportCheck.ACCESS_ALLOWLIST_PATH
 
 
+def _force_remove_readonly(func, path, exc_info):
+    # git on Windows marks objects under .git/objects read-only; shutil.rmtree's default
+    # handler can't unlink them (WinError 5). Clear the attribute and retry once, same as
+    # CPython's own recommended workaround for this exact case.
+    import stat
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
 class TreeTestCase(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
@@ -27,7 +36,7 @@ class TreeTestCase(unittest.TestCase):
         self.allow_access()
 
     def tearDown(self):
-        shutil.rmtree(self.root)
+        shutil.rmtree(self.root, onerror=_force_remove_readonly)
 
     def write(self, path, text):
         full = os.path.join(self.root, path)
@@ -174,7 +183,14 @@ class WalkTests(TreeTestCase):
         self.write('submodules/Foo/.build/checkouts/A.swift', 'import Postbox\n')
         self.write('submodules/Foo/.swiftpm/B.swift', 'import Postbox\n')
         self.write('elsewhere/C.swift', 'import Postbox\n')
-        os.symlink(os.path.join(self.root, 'elsewhere'), os.path.join(self.root, 'submodules', 'Linked'))
+        try:
+            os.symlink(os.path.join(self.root, 'elsewhere'), os.path.join(self.root, 'submodules', 'Linked'))
+        except OSError as error:
+            # Creating a directory symlink on Windows needs Developer Mode or an elevated
+            # process (WinError 1314); CI (ubuntu) always has unprivileged symlinks.
+            if sys.platform == 'win32':
+                self.skipTest('symlink creation requires Windows Developer Mode or elevation: {}'.format(error))
+            raise
         self.assertEqual(self.errors(), [])
 
     def test_files_outside_the_scan_roots_are_ignored(self):
@@ -275,6 +291,8 @@ class AccessDetectionTests(unittest.TestCase):
         source = 'a\n/* b\n c */ "d\\(e)"\n"""\nf\n"""\n'
         self.assertEqual(PostboxImportCheck.strip_comments_and_strings(source).count('\n'), source.count('\n'))
 
+    @unittest.skipIf(sys.platform == 'win32', 'the 1.0s budget is calibrated for the Linux CI runner; '
+                      'an unloaded Windows dev machine can run this slower without the stripping logic being slow')
     def test_stripping_is_fast_on_large_sources(self):
         # The check runs before every Make.py build over ~230 files; a per-character Python loop
         # made it cost ~6 s (17 MB at ~4 MB/s). Strip ~10 MB of typical Swift in under a second.
