@@ -28,6 +28,24 @@ enum WGAntiDeleteCapture {
         }
     }
 
+    /// `WGDeletionSource` (`WGHooks`) as `WGAntiDeletePolicy` needs it — the two enums mirror
+    /// each other case for case; see `WGAntiDeletePolicySource`'s doc comment for why they are
+    /// kept separate.
+    private static func policySource(_ source: WGDeletionSource) -> WGAntiDeletePolicySource {
+        switch source {
+        case .remoteUpdate:
+            return .remoteUpdate
+        case .historyValidation:
+            return .historyValidation
+        case .secretChat:
+            return .secretChat
+        case .autoremoveTimer:
+            return .autoremoveTimer
+        case .localForEveryone:
+            return .localForEveryone
+        }
+    }
+
     // MARK: Deletions
 
     /// `WGUpdateHooks.messagesWillBeDeleted`. Returns the ids that stay (marked as deleted).
@@ -80,7 +98,7 @@ enum WGAntiDeleteCapture {
                 chatPeers[id.peerId] = peer
                 chatPeer = peer
             }
-            if !policy.keepsDeleted(message, source: request.source, chatPeer: chatPeer) {
+            if !policy.keepsDeleted(message, source: WGAntiDeleteCapture.policySource(request.source), chatPeer: chatPeer) {
                 continue
             }
             transaction.updateMessage(id, update: { current in

@@ -103,7 +103,7 @@ struct WGAntiDeletePolicy {
     }
 
     /// Whether a deletion of `message` from `source` keeps it.
-    func keepsDeleted(_ message: Message, source: WGDeletionSource, chatPeer: Peer?) -> Bool {
+    func keepsDeleted(_ message: Message, source: WGAntiDeletePolicySource, chatPeer: Peer?) -> Bool {
         // A message the server has not got (still sending, failed) is cancelled, not deleted: kept,
         // it would stay in the send queue and go out after all («Отменить отправку», the cross on an
         // upload). Scheduled and quick-reply messages were never delivered either.
@@ -114,28 +114,16 @@ struct WGAntiDeletePolicy {
             return false
         }
         let kind = wgAntiDeleteChatKind(chatPeer)
-        // A secret chat's timer is the self-destructing message itself: «Сохранять исчезающие» keeps it
-        // without «Секретные чаты», as the old client did (report on build 196: the timers of secret
-        // chats were not kept, and the migration never sets the switch). The switch is about what the
-        // other side deletes, clears or edits there.
-        if kind == .secretChat && !self.secretChats && source != .autoremoveTimer {
-            return false
-        }
-        if self.isExcluded(chatPeerId: message.id.peerId, chatPeer: chatPeer, kind: kind) {
-            return false
-        }
-        let isIncoming = message.flags.contains(.Incoming)
-        switch source {
-        case .remoteUpdate, .historyValidation, .secretChat:
-            // Somebody else deleted it; one's own messages deleted from another device count as own.
-            return isIncoming ? self.enabled : self.keepOwn
-        case .autoremoveTimer:
-            // Only what others sent: one's own self-destructing messages disappear as usual.
-            return isIncoming && self.keepSelfDestructing
-        case .localForEveryone:
-            // «Delete for everyone» here: only one's own messages stay.
-            return !isIncoming && self.keepOwn
-        }
+        return WGAntiDeleteDecision.keepsDeleted(
+            isIncoming: message.flags.contains(.Incoming),
+            isSecretChat: kind == .secretChat,
+            isExcluded: self.isExcluded(chatPeerId: message.id.peerId, chatPeer: chatPeer, kind: kind),
+            source: source,
+            enabled: self.enabled,
+            keepOwn: self.keepOwn,
+            keepSelfDestructing: self.keepSelfDestructing,
+            secretChats: self.secretChats
+        )
     }
 
     /// Whether a cleared history (server «clear up to», a secret chat cleared by the other side)

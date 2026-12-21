@@ -32,13 +32,15 @@ filegroup(
 )
 
 # Host (macOS) tests of the pure merges of 2026-10-27 — the one send delay and the one «no pull to the
-# next channel or topic» switch: only their Foundation files. Not part of the app build. Run with
+# next channel or topic» switch — and of the anti-delete capture decision (risk #1 part 2, W2-2):
+# only their Foundation files. Not part of the app build. Run with
 #   ./build-input/bazel-9.2.0-darwin-arm64 test //Wraithgram/Features/Shared:WGFeaturesSharedTests
 swift_test(
     name = "WGFeaturesSharedTests",
     srcs = [
         "Sources/GhostMode/WGSendDelaySeconds.swift",
         "Sources/Messages/WGScrollToNextMerge.swift",
+        "Sources/AntiDelete/Capture/WGAntiDeleteDecision.swift",
     ] + glob([
         "Tests/**/*.swift",
     ]),
