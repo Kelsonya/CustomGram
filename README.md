@@ -17,7 +17,7 @@ A personal Telegram client for iOS maintained by **Kelsonya**. Designed for side
 
 ## Source credits
 
-Based on Telegram-iOS 13.2, Jerkgram 1.2.0 and Wraithgram modules. [Source revisions and integration notes](docs/customgram-merge.md). The `v1.2.0` manifest describes the upstream snapshot, not CustomGram.
+Based on Telegram-iOS 13.2 and third-party feature modules. [Source revisions and integration notes](docs/customgram-merge.md). The `v1.2.0` manifest describes an upstream snapshot, not CustomGram.
 
 ## License
 
@@ -29,7 +29,7 @@ Third-party components keep their own licenses and notices, which remain alongsi
 components and are indexed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 CustomGram is an independent project. It is not affiliated with, endorsed by, or produced by
-Telegram Messenger LLP, the Jerkgram project or the Wraithgram project. "Telegram" is a
+Telegram Messenger LLP or any upstream project it is built from. "Telegram" is a
 trademark of its owner and is used here only to describe interoperability with the Telegram API.
 
 You are responsible for complying with the Telegram API Terms of Service and with the law of
