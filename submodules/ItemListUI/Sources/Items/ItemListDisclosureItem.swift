@@ -66,6 +66,7 @@ public class ItemListDisclosureItem: ListViewItem, ItemListItem, ListItemCompone
     let additionalDetailLabel: String?
     let additionalDetailLabelColor: ItemListDisclosureItemDetailLabelColor
     let wgAdditionalDetailMaximumNumberOfLines: Int // WRAITH: Wraithgram menu rows wrap their description
+    let wgTitleMaximumNumberOfLines: Int // WRAITH: Wraithgram menu rows wrap long titles instead of truncating
     public let sectionId: ItemListSectionId
     let style: ItemListStyle
     let disclosureStyle: ItemListDisclosureStyle
@@ -95,6 +96,7 @@ public class ItemListDisclosureItem: ListViewItem, ItemListItem, ListItemCompone
         additionalDetailLabel: String? = nil,
         additionalDetailLabelColor: ItemListDisclosureItemDetailLabelColor = .generic,
         wgAdditionalDetailMaximumNumberOfLines: Int = 1, // WRAITH: Wraithgram menu rows wrap their description
+        wgTitleMaximumNumberOfLines: Int = 1, // WRAITH: Wraithgram menu rows wrap long titles instead of truncating
         sectionId: ItemListSectionId,
         style: ItemListStyle,
         disclosureStyle: ItemListDisclosureStyle = .arrow,
@@ -123,6 +125,7 @@ public class ItemListDisclosureItem: ListViewItem, ItemListItem, ListItemCompone
         self.additionalDetailLabel = additionalDetailLabel
         self.additionalDetailLabelColor = additionalDetailLabelColor
         self.wgAdditionalDetailMaximumNumberOfLines = wgAdditionalDetailMaximumNumberOfLines // WRAITH: see the property
+        self.wgTitleMaximumNumberOfLines = wgTitleMaximumNumberOfLines // WRAITH: see the property
         self.sectionId = sectionId
         self.style = style
         self.disclosureStyle = disclosureStyle
@@ -464,7 +467,7 @@ public class ItemListDisclosureItemNode: ListViewItemNode, ItemListItemNode {
                 maxTitleWidth -= 5.0 + titleBadgeTextNodeLayoutValue.0.size.width
             }
             
-            let titleArguments = TextNodeLayoutArguments(attributedString: item.attributedTitle ?? NSAttributedString(string: item.title, font: titleFont, textColor: titleColor), backgroundColor: nil, maximumNumberOfLines: item.attributedTitle != nil ? 0 : 1, truncationType: .end, constrainedSize: CGSize(width: maxTitleWidth, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets())
+            let titleArguments = TextNodeLayoutArguments(attributedString: item.attributedTitle ?? NSAttributedString(string: item.title, font: titleFont, textColor: titleColor), backgroundColor: nil, maximumNumberOfLines: item.attributedTitle != nil ? 0 : item.wgTitleMaximumNumberOfLines /* WRAITH: was 1 */, truncationType: .end, constrainedSize: CGSize(width: maxTitleWidth, height: CGFloat.greatestFiniteMagnitude), alignment: .natural, cutout: nil, insets: UIEdgeInsets())
             let (titleLayoutAndApply) = item.context == nil ? makeTitleLayout(titleArguments) : nil
             let (titleWithEntitiesLayoutAndApply) = item.context != nil ? makeTitleWithEntitiesLayout(titleArguments) : nil
             
