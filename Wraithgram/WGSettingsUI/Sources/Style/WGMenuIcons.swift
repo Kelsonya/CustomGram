@@ -4,13 +4,15 @@ import Display
 import AppBundle
 import TelegramPresentationData
 
-// Owner's decision (2026-10-21): line template glyphs, 24 pt in a 26 pt zone, no tiles, no glow,
-// brightness 83 % on the mock-up scale. Every menu glyph is tinted by this one function.
+// Owner's decision (2026-12-23): line template glyphs, 24 pt in a 26 pt zone, no tiles, no glow.
+// Darkened from the original 83%-brightness mock-up scale — thin-stroke glyphs (Globe, User, Star,
+// Info, Wrench, etc.) were reading as washed-out/near-invisible next to bold-title rows on a light
+// background. Every menu glyph is tinted by this one function.
 public func wgMenuIconColor(theme: PresentationTheme) -> UIColor {
     if theme.overallDarkAppearance {
-        return UIColor(rgb: 0xE3E3E8)
+        return UIColor(rgb: 0xF0F0F5)
     } else {
-        return UIColor(rgb: 0xB6B6BD)
+        return UIColor(rgb: 0x6B6B76)
     }
 }
 
