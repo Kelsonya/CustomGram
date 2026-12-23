@@ -69,6 +69,7 @@ func wgRegisterBuiltInRows() {
         section: .wraithgramSettingsData,
         order: 300,
         title: { WGStrings.Menu.Settings.reset },
+        icon: .bundle("Chat/Context Menu/Delete"),
         kind: .action({ menuContext in
             wgConfirmResetAll(menuContext: menuContext)
         }),

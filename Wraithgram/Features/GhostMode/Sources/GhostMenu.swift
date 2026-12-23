@@ -87,7 +87,6 @@ enum WGGhostMenu {
             order: 700,
             title: { WGStrings.GhostMode.Menu.readLocally },
             subtitle: { WGStrings.GhostMode.Menu.readLocallyInfo },
-            icon: .bundle("Chat/Context Menu/ReadAll"),
             kind: .action({ context in
                 WGGhostMenu.confirm(context, title: WGStrings.GhostMode.Menu.readLocallyConfirmTitle, text: WGStrings.GhostMode.Menu.readLocallyConfirmText, action: WGStrings.GhostMode.Menu.readLocally, perform: {
                     let accountContext = context.context
@@ -110,7 +109,6 @@ enum WGGhostMenu {
             order: 800,
             title: { WGStrings.GhostMode.Menu.readOnServer },
             subtitle: { WGStrings.GhostMode.Menu.readOnServerInfo },
-            icon: .bundle("Chat/Context Menu/MarkAsRead"),
             kind: .action({ context in
                 WGGhostMenu.confirm(context, title: WGStrings.GhostMode.Menu.readOnServerConfirmTitle, text: WGStrings.GhostMode.Menu.readOnServerConfirmText, action: WGStrings.GhostMode.Menu.readOnServer, perform: {
                     let accountContext = context.context

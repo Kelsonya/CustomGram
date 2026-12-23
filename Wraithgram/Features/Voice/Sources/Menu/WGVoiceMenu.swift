@@ -81,7 +81,7 @@ enum WGVoiceMenu {
         WGMenuRegistry.register(WGVoiceMenu.toggle("voice.morph.voiceMessages", section: WGVoiceMenu.morphSection, order: 300, setting: WGVoiceSettings.morphVoiceMessages, title: { WGStrings.Voice.Menu.morphVoiceMessages }, subtitle: { WGStrings.Voice.Menu.morphVoiceMessagesInfo }, isVisible: morphOn))
         WGMenuRegistry.register(WGVoiceMenu.toggle("voice.morph.roundVideos", section: WGVoiceMenu.morphSection, order: 400, setting: WGVoiceSettings.morphRoundVideos, title: { WGStrings.Voice.Menu.morphRoundVideos }, isVisible: morphOn))
         WGMenuRegistry.register(WGVoiceMenu.toggle("voice.morph.calls", section: WGVoiceMenu.morphSection, order: 500, setting: WGVoiceSettings.morphCalls, title: { WGStrings.Voice.Menu.morphCalls }, subtitle: { WGStrings.Voice.Menu.morphCallsInfo }, isVisible: morphOn))
-        WGMenuRegistry.register(tab: WGMenuTabDescriptor(id: WGVoiceMenu.customTab, parent: screen, title: { WGStrings.Voice.Custom.title }, topView: WGMenuTopView(content: .emoji("🎛"), text: { WGStrings.Voice.Custom.info }), searchKeywords: { [WGStrings.Voice.Menu.keywordMorph] }), linkIn: WGVoiceMenu.morphSection, order: 600, subtitle: { WGStrings.Voice.Menu.customInfo }, icon: .system("slider.horizontal.3"), label: { _ in
+        WGMenuRegistry.register(tab: WGMenuTabDescriptor(id: WGVoiceMenu.customTab, parent: screen, title: { WGStrings.Voice.Custom.title }, topView: WGMenuTopView(content: .emoji("🎛"), text: { WGStrings.Voice.Custom.info }), searchKeywords: { [WGStrings.Voice.Menu.keywordMorph] }), linkIn: WGVoiceMenu.morphSection, order: 600, subtitle: { WGStrings.Voice.Menu.customInfo }, label: { _ in
             return WGVoicePresets.selectedPreset == .custom ? WGStrings.Voice.Menu.selected : nil
         })
 
@@ -199,7 +199,7 @@ enum WGVoiceMenu {
             return WGMenuChoiceOption(value: preset.rawValue, title: { preset.title })
         }
         WGMenuRegistry.register(WGMenuRow(id: "voice.eq.preset", section: WGVoiceMenu.eqSection, order: 200, title: { WGStrings.Voice.Eq.preset }, kind: .choice(.global(WGVoiceSettings.eqPreset), options: presetOptions), isVisible: eqOn, searchKeywords: { [WGStrings.Voice.Eq.keyword] }))
-        WGMenuRegistry.register(tab: WGMenuTabDescriptor(id: WGVoiceMenu.bandsTab, parent: screen, title: { WGStrings.Voice.Eq.bandsTitle }, topView: WGMenuTopView(content: .emoji("🎚"), text: { WGStrings.Voice.Eq.bandsInfo }), searchKeywords: { [WGStrings.Voice.Eq.keyword] }), linkIn: WGVoiceMenu.eqSection, order: 300, subtitle: { WGStrings.Voice.Eq.bandsSubtitle }, icon: .system("slider.vertical.3"), label: { _ in
+        WGMenuRegistry.register(tab: WGMenuTabDescriptor(id: WGVoiceMenu.bandsTab, parent: screen, title: { WGStrings.Voice.Eq.bandsTitle }, topView: WGMenuTopView(content: .emoji("🎚"), text: { WGStrings.Voice.Eq.bandsInfo }), searchKeywords: { [WGStrings.Voice.Eq.keyword] }), linkIn: WGVoiceMenu.eqSection, order: 300, subtitle: { WGStrings.Voice.Eq.bandsSubtitle }, label: { _ in
             return WGVoiceSettings.eqEnabled.value ? WGVoiceEqualizer.Preset(rawValue: WGVoiceSettings.eqPreset.value)?.title : nil
         })
         WGMenuRegistry.register(WGVoiceMenu.toggle("voice.eq.audio", section: WGVoiceMenu.eqSection, order: 400, setting: WGVoiceSettings.eqAudio, title: { WGStrings.Voice.Eq.audio }, isVisible: eqOn))

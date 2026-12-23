@@ -108,7 +108,6 @@ public enum WGVlessModule {
             linkIn: WGVlessModule.mainSection,
             order: 200,
             subtitle: { WGStrings.Vless.Menu.serversInfo },
-            icon: .bundle("Chat/Context Menu/Globe"),
             label: { _ in
                 let id = WGVlessSettings.selectedServer.value
                 if id.isEmpty {

@@ -152,7 +152,6 @@ enum WGSecurityMenu {
             section: WGSecurityMenu.folderSection,
             order: 100,
             title: { WGStrings.Security.Folder.open },
-            icon: .bundle("Chat/Context Menu/Lock"),
             kind: .action({ context in
                 WGSecretFolder.shared.open(context)
             }),
@@ -332,7 +331,6 @@ enum WGSecurityMenu {
             section: main,
             order: 100,
             title: { WGStrings.Security.Passcode.open },
-            icon: .bundle("Chat/Context Menu/Lock"),
             kind: .action({ context in
                 WGPasscodeExtras.openTelegramPasscode(context)
             }),
