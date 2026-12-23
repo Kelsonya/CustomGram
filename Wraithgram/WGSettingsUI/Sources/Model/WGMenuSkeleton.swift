@@ -191,7 +191,7 @@ private func wgSkeletonTabs() -> [WGSkeletonTab] {
         WGSkeletonTab(id: .swiftgramNetwork, section: .moreTabs, order: 150, title: { WGStrings.Menu.Tab.Swiftgram.network }, info: { WGStrings.Menu.Tab.Swiftgram.networkInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🌐"),
         WGSkeletonTab(id: .swiftgramPro, section: .moreTabs, order: 350, title: { WGStrings.Menu.Tab.Swiftgram.pro }, info: { WGStrings.Menu.Tab.Swiftgram.proInfo }, icon: .bundle("Chat/Context Menu/Stars"), emoji: "⭐️"),
 
-        WGSkeletonTab(id: .moreVpn, section: .moreTabs, order: 100, title: { WGStrings.Menu.Tab.More.vpn }, info: { WGStrings.Menu.Tab.More.vpnInfo }, icon: .bundle("Chat/Context Menu/Globe"), emoji: "🛡"),
+        WGSkeletonTab(id: .moreVpn, section: .moreTabs, order: 100, title: { WGStrings.Menu.Tab.More.vpn }, info: { WGStrings.Menu.Tab.More.vpnInfo }, icon: .system("network"), emoji: "🛡"),
         WGSkeletonTab(id: .moreWraithgramSettings, section: .moreTabs, order: 400, title: { WGStrings.Menu.Tab.More.wraithgramSettings }, info: { WGStrings.Menu.Tab.More.wraithgramSettingsInfo }, icon: .bundle("Chat/Context Menu/Settings"), emoji: "⚙️"),
         WGSkeletonTab(id: .moreAbout, section: .moreTabs, order: 500, title: { WGStrings.Menu.Tab.More.about }, info: { WGStrings.Menu.Tab.More.aboutInfo }, icon: .bundle("Chat/Context Menu/Info"), emoji: "👻")
     ]
